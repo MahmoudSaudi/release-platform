@@ -1,0 +1,116 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: lint + tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: devpass
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://app:devpass@localhost:5432/app
+      APP_VERSION: 0.0.0-ci
+      GIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/api/package-lock.json
+            apps/worker/package-lock.json
+
+      - name: Install
+        run: |
+          npm --prefix apps/api ci
+          npm --prefix apps/worker ci
+
+      - name: Lint
+        run: |
+          npm --prefix apps/api run lint
+          npm --prefix apps/worker run lint
+
+      - name: Apply schema
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/init/001_schema.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/init/002_seed.sql
+
+      - name: Test
+        run: |
+          npm --prefix apps/api test
+          npm --prefix apps/worker test
+
+  image-api:
+    name: image (api)
+    needs: quality
+    uses: ./.github/workflows/_build.yml
+    with:
+      component: api
+      push: false
+      version: 0.0.0-ci
+
+  image-worker:
+    name: image (worker)
+    needs: quality
+    uses: ./.github/workflows/_build.yml
+    with:
+      component: worker
+      push: false
+      version: 0.0.0-ci
+
+  image-web:
+    name: image (web)
+    needs: quality
+    uses: ./.github/workflows/_build.yml
+    with:
+      component: web
+      push: false
+      version: 0.0.0-ci
+
+  stack:
+    name: stack smoke (docker compose)
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start
+        run: docker compose up -d --build --wait --wait-timeout 180
+
+      - name: Smoke
+        run: bash scripts/smoke.sh
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v --remove-orphans

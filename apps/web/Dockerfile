@@ -4,6 +4,10 @@ FROM nginx:1.27-alpine
 ARG APP_VERSION=0.0.0
 ENV APP_VERSION=${APP_VERSION}
 
+# Base tags lag behind Alpine security patches. Upgrading at build time keeps
+# the scan gate honest instead of silencing it.
+RUN apk upgrade --no-cache
+
 RUN rm -f /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY security-headers.conf /etc/nginx/security-headers.conf

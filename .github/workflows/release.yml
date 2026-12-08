@@ -1,0 +1,82 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release (for example 0.2.0)
+        required: true
+        type: string
+
+# Never cancel a release half-way: a pushed tag must produce one manifest.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  api:
+    name: image (api)
+    uses: ./.github/workflows/_build.yml
+    with:
+      component: api
+      push: true
+      version: ${{ inputs.version || github.ref_name }}
+
+  worker:
+    name: image (worker)
+    uses: ./.github/workflows/_build.yml
+    with:
+      component: worker
+      push: true
+      version: ${{ inputs.version || github.ref_name }}
+
+  web:
+    name: image (web)
+    uses: ./.github/workflows/_build.yml
+    with:
+      component: web
+      push: true
+      version: ${{ inputs.version || github.ref_name }}
+
+  record:
+    name: release manifest
+    needs: [api, worker, web]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+      API_REF: ${{ needs.api.outputs.reference }}
+      WORKER_REF: ${{ needs.worker.outputs.reference }}
+      WEB_REF: ${{ needs.web.outputs.reference }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write release.json
+        run: node scripts/write-release.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest
+          path: release.json
+
+      - name: Summary
+        run: |
+          {
+            echo "## Release ${VERSION#v}"
+            echo
+            echo "Commit: \`${GITHUB_SHA}\`"
+            echo
+            echo "| component | immutable reference |"
+            echo "| --- | --- |"
+            echo "| api | \`${API_REF}\` |"
+            echo "| worker | \`${WORKER_REF}\` |"
+            echo "| web | \`${WEB_REF}\` |"
+            echo
+            echo "Deployments must reference the digest, never the tag."
+          } >> "$GITHUB_STEP_SUMMARY"

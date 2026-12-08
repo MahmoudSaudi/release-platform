@@ -1,14 +1,15 @@
 <#
   Windows entrypoint for the local stack.
-  Same commands as the Makefile, for machines without GNU make.
+  Mirrors the Makefile for machines without GNU make.
 
-    .\scripts\dev.ps1 up        # build + start everything
+    .\scripts\dev.ps1 up        # build + start everything (waits for health)
+    .\scripts\dev.ps1 verify    # lint + tests, exactly what CI runs first
     .\scripts\dev.ps1 smoke     # verify the stack end to end
     .\scripts\dev.ps1 reset     # destroy volumes and start clean
 #>
 param(
   [Parameter(Position = 0)]
-  [ValidateSet('up', 'down', 'ps', 'logs', 'build', 'rebuild', 'reset', 'smoke', 'version', 'psql')]
+  [ValidateSet('up', 'down', 'ps', 'logs', 'build', 'rebuild', 'reset', 'smoke', 'lint', 'test', 'verify', 'scan', 'version', 'psql')]
   [string]$Command = 'up'
 )
 
@@ -18,6 +19,11 @@ Push-Location $root
 
 $webPort = if ($env:WEB_PORT) { $env:WEB_PORT } else { '8080' }
 $apiPort = if ($env:API_PORT) { $env:API_PORT } else { '3000' }
+if (-not $env:DATABASE_URL) { $env:DATABASE_URL = 'postgres://app:devpass@localhost:5433/app' }
+
+function Assert-Exit($label) {
+  if ($LASTEXITCODE -ne 0) { throw "$label failed (exit $LASTEXITCODE)" }
+}
 
 function Invoke-Smoke {
   $web = "http://localhost:$webPort"
@@ -63,8 +69,8 @@ function Invoke-Smoke {
 
 switch ($Command) {
   'up' {
-    docker compose up -d --build
-    if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed' }
+    docker compose up -d --build --wait --wait-timeout 180
+    Assert-Exit 'docker compose up'
     Write-Host "`nweb  -> http://localhost:$webPort" -ForegroundColor Cyan
     Write-Host "api  -> http://localhost:$apiPort/api/version" -ForegroundColor Cyan
   }
@@ -75,9 +81,32 @@ switch ($Command) {
   'rebuild' { docker compose build --no-cache }
   'reset' {
     docker compose down -v --remove-orphans
-    docker compose up -d --build
+    docker compose up -d --build --wait --wait-timeout 180
+    Assert-Exit 'docker compose up'
   }
   'smoke'   { Invoke-Smoke }
+  'lint' {
+    npm --prefix apps/api run lint
+    Assert-Exit 'api lint'
+    npm --prefix apps/worker run lint
+    Assert-Exit 'worker lint'
+  }
+  'test' {
+    npm --prefix apps/api test
+    Assert-Exit 'api tests'
+    npm --prefix apps/worker test
+    Assert-Exit 'worker tests'
+  }
+  'verify' {
+    & $PSCommandPath lint
+    & $PSCommandPath test
+  }
+  'scan' {
+    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity CRITICAL --ignore-unfixed --exit-code 1 release-platform-api:latest
+    Assert-Exit 'api scan'
+    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity CRITICAL --ignore-unfixed --exit-code 1 release-platform-web:latest
+    Assert-Exit 'web scan'
+  }
   'version' { Invoke-RestMethod "http://localhost:$apiPort/api/version" | ConvertTo-Json }
   'psql'    { docker compose exec postgres psql -U app -d app }
 }

@@ -6,10 +6,17 @@
   "description": "Background job worker. Claims jobs with FOR UPDATE SKIP LOCKED.",
   "main": "src/worker.js",
   "scripts": {
-    "start": "node src/worker.js"
+    "start": "node src/worker.js",
+    "lint": "eslint .",
+    "test": "node --test"
   },
   "dependencies": {
     "pg": "8.13.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.16.0",
+    "eslint": "9.16.0",
+    "globals": "15.13.0"
   },
   "engines": {
     "node": ">=20"

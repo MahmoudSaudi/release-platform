@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { claimJob } from './jobs.js';
 
 const config = {
   databaseUrl: process.env.DATABASE_URL,
@@ -29,33 +30,13 @@ let currentJobId = null;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * Claim exactly one queued job atomically. SKIP LOCKED is what makes it safe
- * to run N workers in parallel without double-processing.
- */
-async function claim() {
-  const { rows } = await pool.query(
-    `UPDATE jobs
-        SET status = 'running', attempts = attempts + 1, updated_at = now()
-      WHERE id = (
-        SELECT id FROM jobs
-         WHERE status = 'queued'
-         ORDER BY id
-         LIMIT 1
-         FOR UPDATE SKIP LOCKED
-      )
-      RETURNING id, kind, payload, attempts`,
-  );
-  return rows[0] ?? null;
-}
-
 async function loop() {
   log('info', 'worker_started', { version: config.version, poll_ms: config.pollMs });
 
   while (running) {
     let job = null;
     try {
-      job = await claim();
+      job = await claimJob(pool);
     } catch (err) {
       log('error', 'claim_failed', { error: err.message });
     }

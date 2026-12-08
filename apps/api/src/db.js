@@ -9,6 +9,11 @@ export const pool = new pg.Pool({
   connectionTimeoutMillis: 3_000,
 });
 
+// BIGINT (OID 20) is returned as a string by default to avoid precision loss.
+// Our ids stay far below 2^53, so parse them as numbers and keep the JSON
+// contract numeric instead of leaking "id": "12" to clients.
+pg.types.setTypeParser(pg.types.builtins.INT8, (value) => Number(value));
+
 pool.on('error', (err) => {
   log('error', 'db_idle_client_error', { error: err.message });
 });

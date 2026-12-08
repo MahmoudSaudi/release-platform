@@ -10,7 +10,7 @@
 | المرحلة | المحتوى | الحالة |
 |---|---|---|
 | 0 | الهيكل + Docker + Nginx + Postgres + Worker + smoke | ✅ مكتملة |
-| 1 | CI: build/test/scan/push by digest | ⏳ |
+| 1 | CI: lint + tests + scan + push by digest | ✅ مكتملة |
 | 2 | k3d + Helm + probes + resources | ⏳ |
 | 3 | نشر بلا توقف + سياسة migrations + تمرين فشل | ⏳ |
 | 4 | تكافؤ Jenkins → Actions والهجرة | ⏳ |
@@ -70,3 +70,31 @@ docs          ARCHITECTURE · DECISIONS · RUNBOOK · SLO · DEMO
 ## قرارات معمارية
 
 تُسجَّل في [`docs/DECISIONS.md`](docs/DECISIONS.md) مع سبب وبديل مرفوض لكل قرار.
+
+## CI/CD
+
+```powershell
+.\scripts\dev.ps1 verify   # lint + 11 اختباراً — نفس ما يفعله CI أولاً
+.\scripts\dev.ps1 scan     # trivy على الصور المحلية
+```
+```bash
+make verify && make scan   # على لينكس
+git tag v0.1.0 && git push origin v0.1.0   # إصدار: ثلاث صور + release.json
+```
+
+| البوابة | تفشل عندما |
+|---|---|
+| `quality` | lint أو اختبار فاشل |
+| `image-*` | بناء فاشل، أو ثغرة CRITICAL قابلة للإصلاح |
+| `stack` | الحزمة لا تعمل معاً (`compose up --wait` + smoke) |
+
+التفاصيل والسياسة الكاملة في [`docs/CI.md`](docs/CI.md).
+
+## ما تثبته المرحلة 1
+
+- **تعريف بناء واحد** (`_build.yml`) يستخدمه CI والإصدار — لا ازدواج، لا انحراف.
+- كل صورة تُوسم بـ `sha-<short>` ويُطبع **digest**، والنشر لاحقاً سيعتمد عليه لا على `latest`.
+- **بوابة أمنية حقيقية**: أول تشغيل كشف `cross-spawn 7.0.6` (CRITICAL) داخل `npm` في صورة Node،
+  فأُزيل npm من صورة التشغيل — الإصلاح في السبب، لا في ملف تجاهل.
+- `stack` job يثبت أن `clone → compose up --wait → smoke` يعمل على نظافة.
+- ملفات الـ workflow تُفحص بـ `actionlint` قبل الدفع.

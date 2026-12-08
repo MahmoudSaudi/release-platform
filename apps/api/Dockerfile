@@ -11,6 +11,15 @@ WORKDIR /app
 
 RUN addgroup -S app && adduser -S app -G app
 
+# A runtime image needs node, not a package manager. Removing npm/npx/corepack
+# shrinks the image and deletes their bundled dependency tree (and its CVEs)
+# from the attack surface. This is why the scan gate is meaningful.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm \
+           /usr/local/bin/npx \
+           /usr/local/bin/corepack
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src

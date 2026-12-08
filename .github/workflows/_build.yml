@@ -1,0 +1,154 @@
+name: build-image
+
+# One reusable definition of "how an image is built".
+# CI calls it with push=false, release calls it with push=true.
+# If the two ever diverge, the "build once" guarantee is already broken.
+
+on:
+  workflow_call:
+    inputs:
+      component:
+        description: Directory name under apps/
+        required: true
+        type: string
+      push:
+        description: Push the image to GHCR
+        required: false
+        type: boolean
+        default: false
+      version:
+        description: Application version baked into the image
+        required: false
+        type: string
+        default: "0.0.0"
+    outputs:
+      digest:
+        description: sha256 digest produced by buildx
+        value: ${{ jobs.build.outputs.digest }}
+      image:
+        description: Image name without tag
+        value: ${{ jobs.build.outputs.image }}
+      reference:
+        description: Immutable image@sha256 reference
+        value: ${{ jobs.build.outputs.reference }}
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  build:
+    name: ${{ inputs.component }}
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      image: ${{ steps.meta.outputs.image }}
+      reference: ${{ steps.meta.outputs.image }}@${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image name and version
+        id: meta
+        env:
+          COMPONENT: ${{ inputs.component }}
+          RAW_VERSION: ${{ inputs.version }}
+        run: |
+          # GHCR rejects uppercase, and repository owners often have it.
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          version="${RAW_VERSION#v}"
+          image="ghcr.io/${owner}/release-platform/${COMPONENT}"
+          {
+            echo "image=${image}"
+            echo "version=${version}"
+            echo "short_sha=${GITHUB_SHA::7}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: inputs.push
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/${{ inputs.component }}
+          push: ${{ inputs.push }}
+          # A PR build must stay on the runner so Trivy can scan it locally.
+          load: ${{ !inputs.push }}
+          tags: ${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}
+          labels: |
+            org.opencontainers.image.title=release-platform-${{ inputs.component }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=${{ inputs.component }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.component }}
+
+      - name: Scan for vulnerabilities (gate)
+        # Policy: block only on CRITICAL issues that already have a fix.
+        # Unfixed base-image CVEs are reported, never silently ignored.
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      - name: Generate SBOM (CycloneDX)
+        if: always()
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}
+          format: cyclonedx
+          output: sbom-${{ inputs.component }}.cdx.json
+          exit-code: "0"
+
+      - name: Upload SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ inputs.component }}
+          path: sbom-${{ inputs.component }}.cdx.json
+          if-no-files-found: warn
+
+      - name: Write SARIF report
+        if: always()
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}
+          format: sarif
+          output: trivy-${{ inputs.component }}.sarif
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+
+      - name: Upload SARIF to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-${{ inputs.component }}.sarif
+          category: trivy-${{ inputs.component }}
+
+      - name: Report digest
+        run: |
+          {
+            echo "### ${{ inputs.component }}"
+            echo
+            echo "- image: \`${{ steps.meta.outputs.image }}\`"
+            echo "- tag: \`sha-${{ steps.meta.outputs.short_sha }}\`"
+            echo "- digest: \`${{ steps.build.outputs.digest }}\`"
+            echo "- immutable reference: \`${{ steps.meta.outputs.image }}@${{ steps.build.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
