@@ -28,7 +28,15 @@ function Invoke-Smoke {
     Write-Host "  ok   $label" -ForegroundColor Green
   }
 
-  Assert-True ((Invoke-RestMethod "$web/healthz") -eq 'ok') 'web /healthz'
+  # PowerShell 5.1 hands back text/plain bodies as byte[]; normalize either shape.
+  function Get-Text($uri) {
+    $response = Invoke-WebRequest -UseBasicParsing $uri
+    $body = $response.Content
+    if ($body -is [byte[]]) { $body = [System.Text.Encoding]::UTF8.GetString($body) }
+    return ([string]$body).Trim()
+  }
+
+  Assert-True ((Get-Text "$web/healthz") -eq 'ok') 'web /healthz'
   Assert-True ((Invoke-RestMethod "$api/healthz").status -eq 'ok') 'api /healthz'
   Assert-True ((Invoke-RestMethod "$api/readyz").status -eq 'ready') 'api /readyz'
 

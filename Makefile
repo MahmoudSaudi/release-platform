@@ -1,4 +1,5 @@
-SHELL := /bin/bash
+# POSIX sh on purpose: the Makefile must run on minimal images, not only where bash exists.
+SHELL := /bin/sh
 COMPOSE ?= docker compose
 
 APP_VERSION ?= 0.1.0
