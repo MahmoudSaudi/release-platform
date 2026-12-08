@@ -1,0 +1,17 @@
+{
+  "name": "@release-platform/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Background job worker. Claims jobs with FOR UPDATE SKIP LOCKED.",
+  "main": "src/worker.js",
+  "scripts": {
+    "start": "node src/worker.js"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# local env / secrets
+.env
+.env.*
+!.env.example
+
+# logs & runtime
+*.log
+logs/
+coverage/
+dist/
+
+# editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# local infra artifacts
+kubeconfig*
+*.tgz

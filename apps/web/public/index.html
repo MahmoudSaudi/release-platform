@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>release-platform</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>release-platform</h1>
+        <p class="subtitle">Phase 0 &middot; local stack &middot; one artifact, many environments</p>
+      </div>
+      <div class="identity" id="identity" aria-live="polite">loading build identity&hellip;</div>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="card-head">
+          <h2>Items</h2>
+          <form id="item-form" class="inline-form">
+            <input id="item-name" name="name" placeholder="item name" maxlength="80" required />
+            <button type="submit">Add</button>
+          </form>
+        </div>
+        <ul id="items" class="list">
+          <li class="empty">loading&hellip;</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Jobs</h2>
+          <button id="run-job" type="button">Run job</button>
+        </div>
+        <p class="hint">The worker claims jobs with <code>FOR UPDATE SKIP LOCKED</code>.</p>
+        <ul id="jobs" class="list">
+          <li class="empty">loading&hellip;</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>api: <code>/api/version</code></span>
+      <span>metrics: <code>/metrics</code></span>
+      <span>health: <code>/healthz</code> &middot; ready: <code>/readyz</code></span>
+    </footer>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
