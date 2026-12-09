@@ -46,7 +46,7 @@ jobs:
       image: ${{ steps.meta.outputs.image }}
       reference: ${{ steps.meta.outputs.image }}@${{ steps.build.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve image name and version
         id: meta
@@ -64,11 +64,11 @@ jobs:
             echo "short_sha=${GITHUB_SHA::7}"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
         if: inputs.push
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -76,7 +76,7 @@ jobs:
 
       - name: Build
         id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: apps/${{ inputs.component }}
           push: ${{ inputs.push }}
@@ -97,7 +97,7 @@ jobs:
       - name: Scan for vulnerabilities (gate)
         # Policy: block only on CRITICAL issues that already have a fix.
         # Unfixed base-image CVEs are reported, never silently ignored.
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}
           severity: CRITICAL
@@ -108,7 +108,7 @@ jobs:
       - name: Generate SBOM (CycloneDX)
         if: always()
         continue-on-error: true
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}
           format: cyclonedx
@@ -117,7 +117,7 @@ jobs:
 
       - name: Upload SBOM
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom-${{ inputs.component }}
           path: sbom-${{ inputs.component }}.cdx.json
@@ -126,7 +126,7 @@ jobs:
       - name: Write SARIF report
         if: always()
         continue-on-error: true
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ steps.meta.outputs.image }}:sha-${{ steps.meta.outputs.short_sha }}
           format: sarif
@@ -137,7 +137,7 @@ jobs:
       - name: Upload SARIF to code scanning
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-${{ inputs.component }}.sarif
           category: trivy-${{ inputs.component }}
