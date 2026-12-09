@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 
 ARG APP_VERSION=0.0.0
 ENV APP_VERSION=${APP_VERSION}

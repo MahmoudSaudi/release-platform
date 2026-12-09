@@ -12,13 +12,13 @@
     "test": "node --test"
   },
   "dependencies": {
-    "express": "4.21.2",
-    "pg": "8.13.1"
+    "express": "5.3.0",
+    "pg": "8.23.1"
   },
   "devDependencies": {
-    "@eslint/js": "9.16.0",
-    "eslint": "9.16.0",
-    "globals": "15.13.0"
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0"
   },
   "engines": {
     "node": ">=20"
