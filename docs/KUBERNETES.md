@@ -29,7 +29,7 @@ winget install -e --id Helm.Helm
 deploy/helm/platform/
   Chart.yaml
   values.yaml               # الافتراضيات — لا يوجد حقل tag إطلاقاً
-  values-local.yaml         # digests الإصدار v0.2.1 + كلمة سر محلية
+  values-local.yaml         # digests الإصدار v0.2.2 + كلمة سر محلية
   templates/
     _helpers.tpl            # platform.image: يرفض أي مرجع ليس sha256:<digest>
     api-deployment.yaml     # probes الثلاثة + preStop + maxUnavailable: 0
@@ -129,3 +129,7 @@ curl -s http://localhost:8090/api/version
    الحل: إعادة محاولة أبدية بـ backoff، والاستماع يبدأ فوراً، والـ readiness هي التي تمنع الحركة (ADR-015).
 5. **Nginx كان يموت لأن `api` غير قابل للحلّ**: nginx يحلّ أسماء الـ upstream مرة واحدة عند الإقلاع،
    وكان CoreDNS ما زال يقلع. الحل: `initContainer` ينتظر `nslookup api` قبل أن يبدأ nginx (ADR-016).
+6. **`nslookup` في busybox يكذب**: بعد إضافة الـ initContainer بقي `web` في `Init:0/1` رغم أن
+   `nslookup api` يطبع العنوان الصحيح. السبب: busybox يُرجع exit code 1 لأن أول اسم في search path
+   (`api.cluster.local`) ردّ NXDOMAIN، رغم نجاحه في الاسم الرابع. الحل: اسم مؤهَّل بالكامل بنقطة نهائية
+   (`api.<ns>.svc.cluster.local.`) لتجاوز search path. الدرس: `exit code` هو الحكم، لا وجود السطر في المخرجات.
