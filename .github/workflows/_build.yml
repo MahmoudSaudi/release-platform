@@ -32,10 +32,10 @@ on:
         description: Immutable image@sha256 reference
         value: ${{ jobs.build.outputs.reference }}
 
-permissions:
-  contents: read
-  packages: write
-  security-events: write
+# NOTE: no `permissions:` block here on purpose.
+# A called workflow may only REDUCE the caller's permissions; declaring
+# `packages: write` here invalidates every caller that does not grant it
+# (GitHub rejects the workflow at startup). Each caller grants what it needs.
 
 jobs:
   build:

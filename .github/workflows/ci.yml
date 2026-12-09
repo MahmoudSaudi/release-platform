@@ -13,6 +13,9 @@ concurrency:
 
 permissions:
   contents: read
+  # Needed by the reusable workflow to upload the SARIF report.
+  # No packages:write here: PR builds never push.
+  security-events: write
 
 jobs:
   quality:
