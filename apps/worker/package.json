@@ -1,6 +1,6 @@
 {
   "name": "@release-platform/worker",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "type": "module",
   "description": "Background job worker. Claims jobs with FOR UPDATE SKIP LOCKED.",

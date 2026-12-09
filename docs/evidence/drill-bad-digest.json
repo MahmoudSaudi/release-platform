@@ -1,0 +1,63 @@
+{
+  "at": "2026-12-09T19:39:03.852Z",
+  "action": "upgrade",
+  "expectedFailure": true,
+  "identityBefore": {
+    "version": "0.3.2",
+    "imageDigest": "sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1",
+    "gitSha": "4a539068c7bdfe2347a26d6eaceed2f84a7cf39c"
+  },
+  "identityAfter": {
+    "version": "0.3.2",
+    "imageDigest": "sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1",
+    "gitSha": "4a539068c7bdfe2347a26d6eaceed2f84a7cf39c"
+  },
+  "actionResult": null,
+  "actionError": "C:\\Users\\Elmansoury\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Helm.Helm_Microsoft.Winget.Source_8wekyb3d8bbwe\\windows-amd64\\helm.exe upgrade platform deploy/helm/platform -n release-platform --wait --timeout 90s -f deploy/helm/platform/values-local.yaml --rollback-on-failure --set images.api.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000 failed: level=WARN msg=\"upgrade failed\" name=platform error=\"resource Deployment/release-platform/platform-api not ready. status: InProgress, message: Pending termination: 1\\ncontext deadline exceeded\"\nError: UPGRADE FAILED: release platform failed, and has been rolled back due to rollback-on-failure being set: resource Deployment/release-platform/platform-api not ready. status: InProgress, message: Pending termination: 1\ncontext deadline exceeded",
+  "load": {
+    "url": "http://localhost:8090",
+    "startedAt": "2026-12-09T19:37:05.753Z",
+    "finishedAt": "2026-12-09T19:38:45.767Z",
+    "elapsedSeconds": 100.01,
+    "concurrency": 8,
+    "requests": 20518,
+    "ok": 20518,
+    "clientErrors": 0,
+    "serverErrors": 0,
+    "networkErrors": 0,
+    "rps": 205.2,
+    "avgMs": 39,
+    "p50Ms": 27,
+    "p95Ms": 78,
+    "p99Ms": 127,
+    "statusCounts": {
+      "200": 19474,
+      "201": 1044
+    },
+    "failures": []
+  },
+  "edge": {
+    "total": 20276,
+    "serverErrors": 0,
+    "pods": 1,
+    "available": true
+  },
+  "rollback": {
+    "failed": true,
+    "rolledBack": true,
+    "sinceRevision": 9,
+    "newRevisions": [
+      "10:failed",
+      "11:deployed"
+    ],
+    "ok": true
+  },
+  "checks": {
+    "clientClean": true,
+    "edgeClean": true,
+    "actionAsExpected": true,
+    "identityOk": true,
+    "rollbackOk": true
+  },
+  "verdict": "pass"
+}

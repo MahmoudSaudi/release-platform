@@ -1,0 +1,56 @@
+{
+  "at": "2026-12-09T19:22:43.736Z",
+  "action": "upgrade",
+  "expectedFailure": false,
+  "identityBefore": {
+    "version": "0.3.1",
+    "imageDigest": "sha256:acef44a6b714f0064a0b3d1f8233cfd262621dc516c9fcd5b581beea083af5e8",
+    "gitSha": "f488f55f74c77916f902ecbb020b5c7dfebf3c6d"
+  },
+  "identityAfter": {
+    "version": "0.3.2",
+    "imageDigest": "sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1",
+    "gitSha": "4a539068c7bdfe2347a26d6eaceed2f84a7cf39c"
+  },
+  "actionResult": {
+    "action": "helm upgrade",
+    "duration_ms": 113944,
+    "output": "Release \"platform\" has been upgraded. Happy Helming!\nNAME: platform\nLAST DEPLOYED: Wed Dec  9 21:20:42 2026\nNAMESPACE: release-platform\nSTATUS: deployed\nREVISION: 5\nDESCRIPTION: Upgrade complete\nTEST SUITE: None\nNOTES:\nrelease-platform is deployed.\n\n  Web (through Traefik, published by k3d):\n    http://localhost:8090/\n\n  Build identity the cluster is actually running:\n    curl -s http://localhost:8090/api/version\n\n  api digest:    sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1\n  worker digest: sha256:344d68783149051a7ae8752e5f0bad51ccce634e74fe7216d7d11abf7ad92501\n  web digest:    sha256:6d6945ea2e16ce23ff2abfa4b711cec76e0b15cf72f970fc01c9c02002df092b\n\nInspect:\n  kubectl -n release-platform get pods,svc,ingress\n  kubectl -n release-platform logs deploy/platform-api -f"
+  },
+  "actionError": null,
+  "load": {
+    "url": "http://localhost:8090",
+    "startedAt": "2026-12-09T19:20:37.161Z",
+    "finishedAt": "2026-12-09T19:22:17.182Z",
+    "elapsedSeconds": 100.02,
+    "concurrency": 8,
+    "requests": 17798,
+    "ok": 17798,
+    "clientErrors": 0,
+    "serverErrors": 0,
+    "networkErrors": 0,
+    "rps": 177.9,
+    "avgMs": 44.9,
+    "p50Ms": 29,
+    "p95Ms": 91,
+    "p99Ms": 120,
+    "statusCounts": {
+      "200": 16911,
+      "201": 887
+    },
+    "failures": []
+  },
+  "edge": {
+    "total": 17801,
+    "serverErrors": 0,
+    "pods": 2,
+    "available": true
+  },
+  "checks": {
+    "clientClean": true,
+    "edgeClean": true,
+    "actionAsExpected": true,
+    "identityOk": true
+  },
+  "verdict": "pass"
+}

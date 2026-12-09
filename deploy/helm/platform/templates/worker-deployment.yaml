@@ -39,8 +39,7 @@ spec:
           image: {{ include "platform.image" (dict "name" "worker" "image" .Values.images.worker) | quote }}
           imagePullPolicy: {{ .Values.images.worker.pullPolicy }}
           env:
-            - name: APP_VERSION
-              value: {{ .Chart.AppVersion | quote }}
+            # Baked into the image; the chart must not relabel the artifact.
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

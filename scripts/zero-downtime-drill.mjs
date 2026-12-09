@@ -36,6 +36,7 @@ function parseArgs(argv) {
     values: null,
     atomic: false,
     expectFailure: false,
+    timeout: '300s',
     sets: [],
     out: null,
     kubectl: process.env.KUBECTL_BIN ?? 'kubectl',
@@ -55,6 +56,7 @@ function parseArgs(argv) {
     else if (flag === '--values') args.values = next();
     else if (flag === '--atomic') args.atomic = true;
     else if (flag === '--expect-failure') args.expectFailure = true;
+    else if (flag === '--timeout') args.timeout = next();
     else if (flag === '--set') args.sets.push(next());
     else if (flag === '--out') args.out = next();
     else if (flag === '--kubectl') args.kubectl = next();
@@ -85,28 +87,8 @@ const STATUS_LINE = /"[A-Z]+ [^"]*" (\d{3}) /;
  * disappears gets one final read before its name is dropped.
  */
 async function watchEdge({ kubectl, namespace, stop }) {
-  const perPod = new Map();
+  const perPod = new Map(); // pod -> { offset, total, serverErrors, ids }
   const live = new Set();
-
-  async function harvest(pod) {
-    let logs;
-    try {
-      logs = await run(kubectl, ['-n', namespace, 'logs', pod]);
-    } catch {
-      return;
-    }
-    const lines = logs.split('\n');
-    const state = perPod.get(pod) ?? { offset: 0, total: 0, serverErrors: 0 };
-    if (lines.length < state.offset) state.offset = 0; // container restarted
-    for (const line of lines.slice(state.offset)) {
-      const match = line.match(STATUS_LINE);
-      if (!match) continue;
-      state.total += 1;
-      if (Number(match[1]) >= 500) state.serverErrors += 1;
-    }
-    state.offset = lines.length;
-    perPod.set(pod, state);
-  }
 
   async function listPods() {
     try {
@@ -126,6 +108,41 @@ async function watchEdge({ kubectl, namespace, stop }) {
     }
   }
 
+  // Requests served before the drill are not part of the drill. Without this
+  // baseline, a web pod that survives from a previous run makes the edge count
+  // include history (measured: 37,386 "requests" for 19,649 real ones).
+  const baseline = new Set(await listPods());
+
+  async function harvest(pod) {
+    let logs;
+    try {
+      logs = await run(kubectl, ['-n', namespace, 'logs', pod]);
+    } catch {
+      return;
+    }
+    const lines = logs.split('\n');
+    let state = perPod.get(pod);
+    if (!state) {
+      state = { offset: 0, total: 0, serverErrors: 0, ids: new Set() };
+      if (baseline.has(pod)) state.offset = lines.length;
+      perPod.set(pod, state);
+    }
+    // A truncated read or a container restart resets the file; the request-id
+    // set keeps the count correct when the file is re-read from zero.
+    if (lines.length < state.offset) state.offset = 0;
+    for (const line of lines.slice(state.offset)) {
+      const match = line.match(STATUS_LINE);
+      if (!match) continue;
+      const idMatch = line.match(/^\S+ - (\S+) \[/);
+      const key = idMatch ? idMatch[1] : line;
+      if (state.ids.has(key)) continue;
+      state.ids.add(key);
+      state.total += 1;
+      if (Number(match[1]) >= 500) state.serverErrors += 1;
+    }
+    state.offset = lines.length;
+  }
+
   while (!stop()) {
     const pods = await listPods();
     for (const pod of pods) {
@@ -141,6 +158,8 @@ async function watchEdge({ kubectl, namespace, stop }) {
     await sleep(3_000);
   }
 
+  // Let the last requests reach the log before the final read.
+  await sleep(2_000);
   for (const pod of await listPods()) await harvest(pod);
 
   let total = 0;
@@ -165,6 +184,15 @@ async function identity(url) {
   }
 }
 
+async function helmMajor(helm) {
+  try {
+    const version = await run(helm, ['version', '--template', '{{.Version}}']);
+    return Number(version.replace(/^v/, '').split('.')[0]) || 3;
+  } catch {
+    return 3;
+  }
+}
+
 async function performAction(args) {
   if (args.action === 'restart') {
     const deployment = `deployment/${args.release}-api`;
@@ -185,6 +213,9 @@ async function performAction(args) {
     if (!args.values) {
       throw new Error('--action upgrade requires --values (a digest overlay); tags are not a deployment identity');
     }
+    // Helm 4 renamed --atomic. Asking for it on 4 is a flag error, which would
+    // make a failure drill "pass" without ever attempting a deployment.
+    const rollbackFlag = (await helmMajor(args.helm)) >= 4 ? '--rollback-on-failure' : '--atomic';
     const helmArgs = [
       'upgrade',
       args.release,
@@ -193,18 +224,58 @@ async function performAction(args) {
       args.namespace,
       '--wait',
       '--timeout',
-      '300s',
+      args.timeout,
       '-f',
       args.values,
     ];
-    if (args.atomic) helmArgs.push('--atomic');
+    if (args.atomic) helmArgs.push(rollbackFlag);
     for (const set of args.sets) helmArgs.push('--set', set);
     const startedAt = Date.now();
     const output = await run(args.helm, helmArgs);
-    return { action: args.atomic ? 'helm upgrade --atomic' : 'helm upgrade', duration_ms: Date.now() - startedAt, output };
+    return {
+      action: args.atomic ? `helm upgrade ${rollbackFlag}` : 'helm upgrade',
+      rollbackFlag,
+      duration_ms: Date.now() - startedAt,
+      output,
+    };
   }
 
   throw new Error(`unknown action: ${args.action}`);
+}
+
+async function maxRevision(args) {
+  try {
+    const history = JSON.parse(
+      await run(args.helm, ['history', args.release, '-n', args.namespace, '-o', 'json']),
+    );
+    return history.at(-1)?.revision ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * A failure drill only counts if *this* run tried and rolled back. Checking
+ * the whole history would pass on a leftover failure from an earlier run.
+ */
+async function verifyRollback(args, sinceRevision) {
+  try {
+    const history = JSON.parse(
+      await run(args.helm, ['history', args.release, '-n', args.namespace, '-o', 'json']),
+    );
+    const fresh = history.filter((entry) => entry.revision > sinceRevision);
+    const failed = fresh.some((entry) => entry.status === 'failed');
+    const rolledBack = fresh.some((entry) => /rollback/i.test(entry.description ?? ''));
+    return {
+      failed,
+      rolledBack,
+      sinceRevision,
+      newRevisions: fresh.map((entry) => `${entry.revision}:${entry.status}`),
+      ok: failed && rolledBack,
+    };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 }
 
 async function main() {
@@ -224,8 +295,13 @@ async function main() {
   const before = await identity(args.url);
   console.log(`identity before: ${before.version ?? '?'} ${before.imageDigest ?? before.error ?? ''}`);
 
+  const revisionBefore = args.expectFailure ? await maxRevision(args) : 0;
+
   let stopEdge = false;
   const edgePromise = watchEdge({ kubectl: args.kubectl, namespace: args.namespace, stop: () => stopEdge });
+  // Give the watcher a moment to record the baseline (what is already in the
+  // log) before the first request of the drill is sent.
+  await sleep(1_500);
 
   const loadPromise = runLoad({
     url: args.url,
@@ -257,18 +333,28 @@ async function main() {
   }
 
   // Let the cluster settle so the identity read reflects the final state
-  // (relevant after an atomic rollback).
+  // (relevant after a rollback).
   await sleep(3_000);
   const after = await identity(args.url);
   console.log(`identity after:  ${after.version ?? '?'} ${after.imageDigest ?? after.error ?? ''}`);
 
+  const rollback = args.expectFailure ? await verifyRollback(args, revisionBefore) : null;
+  if (rollback) {
+    console.log(
+      `  rollback      ${
+        rollback.ok
+          ? 'verified: a revision failed and was rolled back'
+          : `NOT verified (${JSON.stringify(rollback)})`
+      }`,
+    );
+  }
+
   const clientClean = report.serverErrors === 0 && report.networkErrors === 0;
   const edgeClean = !edge.available || edge.serverErrors === 0;
   const actionAsExpected = args.expectFailure ? actionError !== null : actionError === null;
-  const identityOk = args.expectFailure
-    ? before.imageDigest === after.imageDigest
-    : true;
-  const passed = clientClean && edgeClean && actionAsExpected && identityOk;
+  const identityOk = args.expectFailure ? before.imageDigest === after.imageDigest : true;
+  const rollbackOk = rollback ? rollback.ok : true;
+  const passed = clientClean && edgeClean && actionAsExpected && identityOk && rollbackOk;
 
   const result = {
     at: new Date().toISOString(),
@@ -280,7 +366,8 @@ async function main() {
     actionError,
     load: report,
     edge,
-    checks: { clientClean, edgeClean, actionAsExpected, identityOk },
+    rollback,
+    checks: { clientClean, edgeClean, actionAsExpected, identityOk, rollbackOk },
     verdict: passed ? 'pass' : 'fail',
   };
 

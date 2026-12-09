@@ -1,0 +1,50 @@
+=== rollback drill 2026-12-09T21:51:42.5898871+02:00 ===
+
+[1] deployed before: 
+{"version":"0.3.2","gitSha":"4a539068c7bdfe2347a26d6eaceed2f84a7cf39c","env":"local","imageDigest":"sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1","node":"v26.15.0","startedAt":"2026-12-09T19:49:49.749Z"}
+
+[2] upgrade to the previous release (v0.3.1) by digest -- deliberate regression
+Release "platform" has been upgraded. Happy Helming!
+NAME: platform
+LAST DEPLOYED: Wed Dec  9 21:51:44 2026
+NAMESPACE: release-platform
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+NOTES:
+release-platform is deployed.
+
+  Web (through Traefik, published by k3d):
+    http://localhost:8090/
+
+  Build identity the cluster is actually running:
+    curl -s http://localhost:8090/api/version
+
+  api digest:    sha256:acef44a6b714f0064a0b3d1f8233cfd262621dc516c9fcd5b581beea083af5e8
+  worker digest: sha256:e7739a605da31c14f250e8d93c687a60d4e9ecbf91c0af993621bbc488bba184
+  web digest:    sha256:e35240f249a2f5eaf26aa10ddf81d74118a8d6899aa9e4909e8bc27fec4609bb
+
+Inspect:
+  kubectl -n release-platform get pods,svc,ingress
+  kubectl -n release-platform logs deploy/platform-api -f
+
+[3] version now running:
+{"version":"0.3.2","gitSha":"f488f55f74c77916f902ecbb020b5c7dfebf3c6d","env":"local","imageDigest":"sha256:acef44a6b714f0064a0b3d1f8233cfd262621dc516c9fcd5b581beea083af5e8","node":"v26.15.0","startedAt":"2026-12-09T19:52:22.754Z"}
+
+[4] helm history
+REVISION	UPDATED                 	STATUS    	CHART         	APP VERSION	DESCRIPTION     
+1       	Wed Dec  9 21:43:24 2026	superseded	platform-0.3.2	0.3.2      	Install complete
+2       	Wed Dec  9 21:51:44 2026	deployed  	platform-0.3.2	0.3.2      	Upgrade complete
+
+[5] rollback to revision 1 (v0.3.2 digests) -- by digest, not by tag
+Rollback was a success! Happy Helming!
+
+[6] version after rollback:
+{"version":"0.3.2","gitSha":"4a539068c7bdfe2347a26d6eaceed2f84a7cf39c","env":"local","imageDigest":"sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1","node":"v26.15.0","startedAt":"2026-12-09T19:54:27.431Z"}
+
+[7] helm history
+REVISION	UPDATED                 	STATUS    	CHART         	APP VERSION	DESCRIPTION     
+1       	Wed Dec  9 21:43:24 2026	superseded	platform-0.3.2	0.3.2      	Install complete
+2       	Wed Dec  9 21:51:44 2026	superseded	platform-0.3.2	0.3.2      	Upgrade complete
+3       	Wed Dec  9 21:54:22 2026	deployed  	platform-0.3.2	0.3.2      	Rollback to 1

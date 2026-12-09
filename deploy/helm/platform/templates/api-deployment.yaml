@@ -90,8 +90,11 @@ spec:
               value: "3000"
             - name: APP_ENV
               value: {{ .Values.environment | quote }}
-            - name: APP_VERSION
-              value: {{ .Chart.AppVersion | quote }}
+            # APP_VERSION is NOT set here on purpose: the image bakes the
+            # version it was built as. A chart that overwrites it can make a
+            # process claim a version it is not (measured during the rollback
+            # drill: v0.3.1 image reporting 0.3.2). The digest is the identity;
+            # the version must at least not contradict it.
             # The application reports the digest it was deployed as, so the
             # identity can be read from the running process, not only from the
             # pod spec.
