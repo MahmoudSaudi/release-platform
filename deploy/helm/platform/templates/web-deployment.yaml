@@ -31,6 +31,28 @@ spec:
         runAsGroup: 101
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # nginx resolves its upstreams once, at startup, and exits if the name
+        # does not exist yet. On a cold cluster CoreDNS can still be starting,
+        # which turned into a crash loop. Wait for the Service name instead.
+        - name: wait-for-api
+          image: {{ include "platform.image" (dict "name" "web" "image" .Values.images.web) | quote }}
+          command:
+            - sh
+            - -c
+            - until nslookup api >/dev/null 2>&1; do echo "waiting for api to resolve"; sleep 2; done
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
       containers:
         - name: web
           image: {{ include "platform.image" (dict "name" "web" "image" .Values.images.web) | quote }}

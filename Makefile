@@ -2,7 +2,7 @@
 SHELL := /bin/sh
 COMPOSE ?= docker compose
 
-APP_VERSION ?= 0.2.1
+APP_VERSION ?= 0.2.2
 GIT_SHA ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 DATABASE_URL ?= postgres://app:devpass@localhost:5433/app
 

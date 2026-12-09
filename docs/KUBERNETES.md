@@ -124,3 +124,8 @@ curl -s http://localhost:8090/api/version
 2. **`nginx` كـ root**: الحل هو `nginx-unprivileged` + منفذ 8080 + كل المسارات القابلة للكتابة تحت `/tmp`.
 3. **`helm --wait` ينتهي بـ `context deadline exceeded`**: السبب الحقيقي لم يكن Helm، بل
    `CreateContainerConfigError` في الثلاثة. الدرس: اقرأ `kubectl get events` قبل أن تلوم الأداة.
+4. **التطبيق كان يموت إذا تأخرت قاعدة البيانات**: `waitForDb` كان يحاول 30 مرة ثم `process.exit(1)`.
+   على كلاستر بارد أخذت Postgres ~45 ثانية، فدخل الـ pod في `CrashLoop` بلا سبب حقيقي.
+   الحل: إعادة محاولة أبدية بـ backoff، والاستماع يبدأ فوراً، والـ readiness هي التي تمنع الحركة (ADR-015).
+5. **Nginx كان يموت لأن `api` غير قابل للحلّ**: nginx يحلّ أسماء الـ upstream مرة واحدة عند الإقلاع،
+   وكان CoreDNS ما زال يقلع. الحل: `initContainer` ينتظر `nslookup api` قبل أن يبدأ nginx (ADR-016).

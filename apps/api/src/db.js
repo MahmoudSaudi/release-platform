@@ -28,15 +28,29 @@ export async function ping() {
   }
 }
 
-export async function waitForDb({ attempts = 30, delayMs = 1000 } = {}) {
-  for (let i = 1; i <= attempts; i += 1) {
+/**
+ * Wait for the database, forever.
+ *
+ * Giving up and exiting is what turns a slow database start into a CrashLoop:
+ * the process is healthy, only its dependency is late. Readiness stays false
+ * while we wait, so no traffic arrives; /healthz keeps the container alive.
+ */
+export async function waitForDb({ initialDelayMs = 250, maxDelayMs = 5000 } = {}) {
+  let delay = initialDelayMs;
+
+  for (let attempt = 1; ; attempt += 1) {
     try {
       await ping();
       return;
     } catch (err) {
-      log('warn', 'db_not_ready', { attempt: i, error: err.message });
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      // Loud at first, then throttled: an unreachable database must be visible
+      // in the logs without flooding them.
+      if (attempt <= 5 || attempt % 10 === 0) {
+        log('warn', 'db_not_ready', { attempt, retry_in_ms: delay, error: err.message });
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(delay * 2, maxDelayMs);
     }
   }
-  throw new Error('database did not become ready in time');
 }
+

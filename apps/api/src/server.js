@@ -53,6 +53,8 @@ waitForDb()
     log('info', 'api_ready');
   })
   .catch((err) => {
-    log('fatal', 'startup_failed', { error: err.message });
-    process.exit(1);
+    // waitForDb retries forever, so this is a programming error, not a DB
+    // outage. Surface it without taking the process down: /healthz still
+    // answers, and readiness explains the state to the orchestrator.
+    log('error', 'startup_wait_failed', { error: err.message });
   });
