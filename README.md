@@ -1,5 +1,8 @@
 # release-platform
 
+[![ci](https://github.com/MahmoudSaudi/release-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/MahmoudSaudi/release-platform/actions/workflows/ci.yml)
+[![release](https://github.com/MahmoudSaudi/release-platform/actions/workflows/release.yml/badge.svg)](https://github.com/MahmoudSaudi/release-platform/actions/workflows/release.yml)
+
 مشروع مرجعي واحد يربط: **Docker · Nginx · GitHub Actions · Linux Admin · Kubernetes · Helm · Jenkins**،
 حول أربع مشاكل واقعية تحدث في معظم مشاريع DevOps.
 
