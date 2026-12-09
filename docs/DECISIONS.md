@@ -88,3 +88,34 @@
 **المرفوض:** `ignore` للماجورات — يترك المشروع يتقادم بصمت.
 **الدليل:** `express 4 → 5` و`eslint 9 → 10` و`node 22 → 26` و`nginx 1.27 → 1.31`، كلها نُفّذت دفعة واحدة بعد
 اختبار محلي كامل (11 اختباراً + بناء + trivy + smoke)، لا بدمج أعمى.
+
+## ADR-012: النشر بـ digest مفروض في الـ chart نفسه
+
+**السياق:** سياسة "لا tags" في التوثيق تُنسى؛ في أول استعجال سيُكتب `tag: main` ولن يعترض شيء.
+**القرار:** `values.yaml` لا يحتوي حقل `tag` أصلاً. الـ helper الوحيد لبناء اسم الصورة
+(`platform.image`) يقرأ `digest`، ويفشل بـ `required` إن كان فارغاً، ويفشل إن لم يبدأ بـ `sha256:`.
+**الأثر:** الـ chart لا يستطيع إنتاج Deployment بمرجع متحرك. الاختبار السلبي موجود في CI
+(`Refuse a mutable tag`) ويؤكد أن `helm template` بلا digest يفشل فعلاً.
+**المرفوض:** الاعتماد على مراجعة بشرية، أو `imagePullPolicy: Always` كبديل — الأول ليس ضماناً، والثاني لا يجعل الهوية قابلة للإثبات.
+
+## ADR-013: أسماء Services ثابتة (`api`, `web`, `postgres`)
+
+**السياق:** ملف `nginx.conf` مخبوز داخل صورة `web` ويوجّه إلى `api:3000`. لو أضفت Helm لاحقة اسم الإصدار
+(`platform-api`) لانكسر التوجيه، ولاحتجت نسخة ثانية من الإعداد داخل الـ chart (مصدر حقيقتين).
+**القرار:** الـ Deployments تحمل اسم الإصدار (`platform-api`)، أما الـ Services فأسماؤها ثابتة.
+**الثمن المقبول:** إصدارَان في نفس الـ namespace يتصادمان — لذلك أي بيئة معاينة مستقبلاً تأخذ namespace مستقلاً.
+**المرفوض:** قوالب Nginx في وقت التشغيل (`envsubst`) — صحيح تقنياً لكنه يضيف طبقة لتغيير اسم واحد.
+
+## ADR-014: التشغيل كـ non-root بـ UID مثبَّت، لا كـ root "لأن Nginx يحتاج"
+
+**السياق:** أول نشر فشل بثلاثة أخطاء حقيقية من Kubernetes:
+`container has runAsNonRoot and image has non-numeric user (app)` للـ api وworker،
+و`container has runAsNonRoot and image will run as root` للـ web.
+**القرار:**
+- تثبيت `uid/gid 10001` في Dockerfile للـ api وworker — رقم لا اسم، حتى يستطيع الـ kubelet التحقق.
+- `web` انتقلت إلى `nginxinc/nginx-unprivileged` (uid 101، منفذ 8080)، وكل مسارات nginx القابلة للكتابة تحت `/tmp`.
+- `readOnlyRootFilesystem: true` للثلاثة، مع `emptyDir` على `/tmp` فقط.
+**الأثر:** لا حاوية تعمل كـ root، ولا حاجة إلى `privileged` أو `NET_BIND_SERVICE`.
+**المرفوض:** إزالة `runAsNonRoot` — إسكات الخطأ بدل إصلاحه، وهو بالضبط ما تفعله المشاريع التي "تعمل" فقط.
+**المرفوض:** `--privileged` أو `runAsUser: 0` لتشغيل nginx على المنفذ 80.
+
