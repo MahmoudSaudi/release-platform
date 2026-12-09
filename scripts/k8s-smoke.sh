@@ -38,7 +38,13 @@ done
 pass "ingress -> web"
 
 version="$(curl -fsS "$BASE_URL/api/version")"
-echo "$version" | grep -q '"imageDigest":"sha256:' || true # optional field
+digest="$(printf '%s' "$version" | sed -n 's/.*"imageDigest":"\(sha256:[0-9a-f]*\)".*/\1/p')"
+if [ -n "$digest" ]; then
+  case "$image" in
+    *@$digest) pass "app reports its own digest: $digest" ;;
+    *) fail "digest mismatch: app says $digest, pod runs $image" ;;
+  esac
+fi
 if [ -n "$EXPECTED_VERSION" ]; then
   echo "$version" | grep -q "\"version\":\"$EXPECTED_VERSION\"" \
     || fail "expected version $EXPECTED_VERSION, got: $version"

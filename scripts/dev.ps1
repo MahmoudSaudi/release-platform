@@ -117,6 +117,9 @@ function Invoke-K8sSmoke {
 
   $version = Invoke-RestMethod "$base/api/version"
   Assert-True ($null -ne $version.version) "api /api/version -> $($version.version)"
+  # The process itself reports the digest it is running: identity from the
+  # inside, not only from the pod spec.
+  Assert-True ($image -like "*$($version.imageDigest)") "app reports its own digest ($($version.imageDigest))"
 
   $name = "k8s-smoke-$(Get-Date -Format 'yyyyMMddHHmmss')"
   Invoke-RestMethod -Method Post -Uri "$base/api/items" -ContentType 'application/json' -Body (@{ name = $name } | ConvertTo-Json) | Out-Null
