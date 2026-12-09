@@ -1,0 +1,76 @@
+# Defaults. Environment overlays (values-local.yaml, ...) supply the digests.
+#
+# There is deliberately no `tag:` field anywhere in this chart.
+# A digest is the only accepted identity; see templates/_helpers.tpl.
+
+environment: local
+
+images:
+  api:
+    repository: ghcr.io/mahmoudsaudi/release-platform/api
+    digest: ""
+    pullPolicy: IfNotPresent
+  worker:
+    repository: ghcr.io/mahmoudsaudi/release-platform/worker
+    digest: ""
+    pullPolicy: IfNotPresent
+  web:
+    repository: ghcr.io/mahmoudsaudi/release-platform/web
+    digest: ""
+    pullPolicy: IfNotPresent
+
+api:
+  replicas: 1
+  terminationGracePeriodSeconds: 30
+  resources:
+    requests:
+      cpu: 25m
+      memory: 96Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+worker:
+  replicas: 1
+  terminationGracePeriodSeconds: 60
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 192Mi
+
+web:
+  replicas: 1
+  terminationGracePeriodSeconds: 30
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+postgres:
+  image: postgres:16-alpine
+  user: app
+  database: app
+  # Local only. Phase 6 replaces plaintext values with SOPS/Sealed Secrets.
+  password: ""
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+ingress:
+  enabled: true
+  className: traefik
+  path: /
+  pathType: Prefix
+  # k3d publishes the load balancer on this host port (see `make k8s-up`).
+  externalPort: 8090

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  # Fixed name: the Ingress backend and the NOTES refer to it.
+  name: web
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "platform.selector" (dict "root" . "component" "web") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

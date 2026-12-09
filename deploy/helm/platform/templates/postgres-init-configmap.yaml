@@ -1,0 +1,17 @@
+{{/*
+Schema files are generated from the single source of truth in db/init by
+scripts/sync-chart-files.mjs, so the cluster and docker compose never drift.
+*/}}
+{{- $init := (.Files.Glob "files/db-init/*.sql").AsConfig -}}
+{{- if not $init -}}
+{{- fail "files/db-init is empty: run `node scripts/sync-chart-files.mjs` (or `make sync-chart`) before rendering the chart" -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-postgres-init
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres
+data:
+{{ $init | indent 2 }}

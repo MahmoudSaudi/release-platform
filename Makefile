@@ -2,32 +2,41 @@
 SHELL := /bin/sh
 COMPOSE ?= docker compose
 
-APP_VERSION ?= 0.1.0
+APP_VERSION ?= 0.2.1
 GIT_SHA ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 DATABASE_URL ?= postgres://app:devpass@localhost:5433/app
+
+K3D ?= k3d
+HELM ?= helm
+CLUSTER ?= release-platform
+NAMESPACE ?= release-platform
+RELEASE ?= platform
+K8S_PORT ?= 8090
 
 export APP_VERSION
 export GIT_SHA
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up down ps logs build rebuild reset smoke lint test verify scan ci version psql
+.PHONY: help up down ps logs build rebuild reset smoke lint test verify scan ci \
+        sync-chart chart-lint k8s-up k8s-deploy k8s-status k8s-smoke k8s-logs k8s-down \
+        version psql
 
 help: ## list available targets
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
-up: ## build and start the whole stack (waits for health)
+up: ## build and start the docker compose stack (waits for health)
 	$(COMPOSE) up -d --build --wait --wait-timeout 180
 	@printf '\nweb -> http://localhost:%s\n' "$${WEB_PORT:-8080}"
 	@printf 'api -> http://localhost:%s/api/version\n' "$${API_PORT:-3000}"
 
-down: ## stop the stack (keeps volumes)
+down: ## stop the compose stack (keeps volumes)
 	$(COMPOSE) down --remove-orphans
 
 ps: ## show container status
 	$(COMPOSE) ps
 
-logs: ## follow logs
+logs: ## follow compose logs
 	$(COMPOSE) logs -f --tail=100
 
 build: ## build images
@@ -40,7 +49,7 @@ reset: ## destroy volumes (database) and start clean
 	$(COMPOSE) down -v --remove-orphans
 	$(COMPOSE) up -d --build --wait --wait-timeout 180
 
-smoke: ## end-to-end check of the running stack
+smoke: ## end-to-end check of the compose stack
 	@bash scripts/smoke.sh
 
 lint: ## static analysis (same command as CI)
@@ -63,8 +72,45 @@ scan: ## vulnerability scan of the locally built images
 
 ci: verify build scan ## the full local equivalent of the pipeline
 
+sync-chart: ## copy db/init into the chart (single source of truth)
+	node scripts/sync-chart-files.mjs
+
+chart-lint: sync-chart ## render the chart without a cluster
+	$(HELM) lint deploy/helm/platform -f deploy/helm/platform/values-local.yaml
+	$(HELM) template $(RELEASE) deploy/helm/platform -n $(NAMESPACE) \
+		-f deploy/helm/platform/values-local.yaml > /dev/null
+
+k8s-up: sync-chart ## create the k3d cluster if missing, then install the chart
+	@$(K3D) cluster list --no-headers 2>/dev/null | grep -q '^$(CLUSTER)' \
+		|| $(K3D) cluster create $(CLUSTER) --servers 1 --agents 0 \
+			--port "$(K8S_PORT):80@loadbalancer" --wait
+	$(HELM) upgrade --install $(RELEASE) deploy/helm/platform \
+		--namespace $(NAMESPACE) --create-namespace \
+		-f deploy/helm/platform/values-local.yaml \
+		--wait --timeout 5m
+	@printf '\nweb -> http://localhost:%s\n' "$(K8S_PORT)"
+
+k8s-deploy: sync-chart ## re-apply the chart on the existing cluster
+	$(HELM) upgrade --install $(RELEASE) deploy/helm/platform \
+		--namespace $(NAMESPACE) --create-namespace \
+		-f deploy/helm/platform/values-local.yaml \
+		--wait --timeout 5m
+
+k8s-status: ## show cluster workloads
+	kubectl -n $(NAMESPACE) get pods,svc,ingress -o wide
+
+k8s-smoke: ## prove the cluster runs the immutable artifact end to end
+	NAMESPACE=$(NAMESPACE) RELEASE=$(RELEASE) BASE_URL="http://localhost:$(K8S_PORT)" \
+		EXPECTED_VERSION=$(APP_VERSION) bash scripts/k8s-smoke.sh
+
+k8s-logs: ## follow api logs from the cluster
+	kubectl -n $(NAMESPACE) logs -l app.kubernetes.io/component=api --tail=100 -f
+
+k8s-down: ## delete the k3d cluster
+	$(K3D) cluster delete $(CLUSTER)
+
 version: ## print the build identity served by the api
 	@curl -fsS "http://localhost:$${API_PORT:-3000}/api/version"
 
-psql: ## open a psql shell on the database
+psql: ## open a psql shell on the compose database
 	$(COMPOSE) exec postgres psql -U "$${POSTGRES_USER:-app}" -d "$${POSTGRES_DB:-app}"

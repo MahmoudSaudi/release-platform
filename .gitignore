@@ -26,3 +26,6 @@ kubeconfig*
 release.json
 sbom-*.json
 trivy-*.sarif
+
+# generated from db/init by scripts/sync-chart-files.mjs
+deploy/helm/platform/files/db-init/

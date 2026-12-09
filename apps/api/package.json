@@ -1,6 +1,6 @@
 {
   "name": "@release-platform/api",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "HTTP API for release-platform. Serves build identity, readiness and the demo domain.",

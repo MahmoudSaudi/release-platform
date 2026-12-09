@@ -44,7 +44,8 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          # Same runtime as the images: test what you ship.
+          node-version: 26
           cache: npm
           cache-dependency-path: |
             apps/api/package-lock.json
@@ -69,6 +70,32 @@ jobs:
         run: |
           npm --prefix apps/api test
           npm --prefix apps/worker test
+
+  chart:
+    name: helm chart
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Project the schema into the chart
+        run: node scripts/sync-chart-files.mjs
+
+      - name: Lint
+        run: helm lint deploy/helm/platform -f deploy/helm/platform/values-local.yaml
+
+      - name: Render
+        run: helm template platform deploy/helm/platform -n release-platform -f deploy/helm/platform/values-local.yaml > /tmp/rendered.yaml
+
+      # Policy check: a chart that accepts a mutable tag is a chart that lets
+      # "what is running" drift from "what was built". This must fail.
+      - name: Refuse a mutable tag
+        run: |
+          if helm template platform deploy/helm/platform -n release-platform > /tmp/tag.yaml 2>/tmp/err.txt; then
+            echo "chart rendered without a digest - policy broken"
+            exit 1
+          fi
+          cat /tmp/err.txt
+          grep -q "digest is empty" /tmp/err.txt
 
   image-api:
     name: image (api)

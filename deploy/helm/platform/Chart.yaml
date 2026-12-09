@@ -1,0 +1,10 @@
+apiVersion: v2
+name: platform
+description: release-platform - one artifact promoted by digest across environments
+type: application
+version: 0.2.1
+appVersion: "0.2.1"
+kubeVersion: ">=1.29.0-0"
+maintainers:
+  - name: MahmoudSaudi
+    url: https://github.com/MahmoudSaudi/release-platform

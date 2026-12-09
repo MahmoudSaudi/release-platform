@@ -6,10 +6,14 @@
     .\scripts\dev.ps1 verify    # lint + tests, exactly what CI runs first
     .\scripts\dev.ps1 smoke     # verify the stack end to end
     .\scripts\dev.ps1 reset     # destroy volumes and start clean
+
+    .\scripts\dev.ps1 k8s-up    # create the k3d cluster (if needed) and install the chart
+    .\scripts\dev.ps1 k8s-smoke # prove the cluster runs the immutable artifact
 #>
 param(
   [Parameter(Position = 0)]
-  [ValidateSet('up', 'down', 'ps', 'logs', 'build', 'rebuild', 'reset', 'smoke', 'lint', 'test', 'verify', 'scan', 'version', 'psql')]
+  [ValidateSet('up', 'down', 'ps', 'logs', 'build', 'rebuild', 'reset', 'smoke', 'lint', 'test', 'verify', 'scan', 'version', 'psql',
+    'sync-chart', 'chart-lint', 'k8s-up', 'k8s-deploy', 'k8s-status', 'k8s-smoke', 'k8s-logs', 'k8s-down')]
   [string]$Command = 'up'
 )
 
@@ -24,6 +28,26 @@ if (-not $env:DATABASE_URL) { $env:DATABASE_URL = 'postgres://app:devpass@localh
 function Assert-Exit($label) {
   if ($LASTEXITCODE -ne 0) { throw "$label failed (exit $LASTEXITCODE)" }
 }
+
+# winget installs k3d/helm outside the PATH inherited by an already-open shell,
+# so resolve them from the package cache instead of demanding a restart.
+function Resolve-DevOpsTool($name) {
+  $command = Get-Command $name -ErrorAction SilentlyContinue
+  if ($command) { return $command.Source }
+
+  $package = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter "$name.exe" -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+  if ($package) { return $package.FullName }
+
+  throw "$name not found. Install it with: winget install -e --id $(if ($name -eq 'k3d') { 'k3d.k3d' } else { 'Helm.Helm' })"
+}
+
+$cluster = if ($env:K3D_CLUSTER) { $env:K3D_CLUSTER } else { 'release-platform' }
+$namespace = if ($env:K8S_NAMESPACE) { $env:K8S_NAMESPACE } else { 'release-platform' }
+$release = if ($env:K8S_RELEASE) { $env:K8S_RELEASE } else { 'platform' }
+$k8sPort = if ($env:K8S_PORT) { $env:K8S_PORT } else { '8090' }
+$chartPath = 'deploy/helm/platform'
+$chartValues = "$chartPath/values-local.yaml"
 
 function Invoke-Smoke {
   $web = "http://localhost:$webPort"
@@ -65,6 +89,50 @@ function Invoke-Smoke {
   Assert-True ($status -eq 'done') "worker completed a job (status: $status)"
 
   Write-Host "`nsmoke passed" -ForegroundColor Green
+}
+
+function Assert-True($condition, $label) {
+  if (-not $condition) { throw "k8s smoke failed: $label" }
+  Write-Host "  ok   $label" -ForegroundColor Green
+}
+
+function Invoke-K8sSmoke {
+  $base = "http://localhost:$k8sPort"
+
+  kubectl -n $namespace wait --for=condition=available deployment --all --timeout=180s | Out-Null
+  Assert-Exit 'deployments available'
+  Assert-True $true 'deployments available'
+
+  # The pod must reference an immutable artifact, never a tag.
+  $image = kubectl -n $namespace get pods -l app.kubernetes.io/component=api -o jsonpath='{.items[0].spec.containers[0].image}'
+  Assert-True ($image -match '@sha256:') "api runs by digest ($image)"
+
+  $deadline = (Get-Date).AddSeconds(60)
+  do {
+    try { $health = (Invoke-WebRequest -UseBasicParsing "$base/healthz").Content } catch { $health = $null }
+    if ($health -eq 'ok') { break }
+    Start-Sleep -Seconds 2
+  } while ((Get-Date) -lt $deadline)
+  Assert-True ($health -eq 'ok') 'ingress -> web /healthz'
+
+  $version = Invoke-RestMethod "$base/api/version"
+  Assert-True ($null -ne $version.version) "api /api/version -> $($version.version)"
+
+  $name = "k8s-smoke-$(Get-Date -Format 'yyyyMMddHHmmss')"
+  Invoke-RestMethod -Method Post -Uri "$base/api/items" -ContentType 'application/json' -Body (@{ name = $name } | ConvertTo-Json) | Out-Null
+  $items = Invoke-RestMethod "$base/api/items"
+  Assert-True (($items.items.name) -contains $name) 'items round-trip via ingress'
+
+  Invoke-RestMethod -Method Post -Uri "$base/api/jobs" -ContentType 'application/json' -Body (@{ kind = 'k8s-smoke' } | ConvertTo-Json) | Out-Null
+  $status = 'queued'
+  for ($i = 0; $i -lt 40; $i++) {
+    Start-Sleep -Seconds 1
+    $status = (Invoke-RestMethod "$base/api/jobs").jobs[0].status
+    if ($status -eq 'done' -or $status -eq 'failed') { break }
+  }
+  Assert-True ($status -eq 'done') "worker in the cluster completed a job (status: $status)"
+
+  Write-Host "`nk8s smoke passed" -ForegroundColor Green
 }
 
 switch ($Command) {
@@ -109,6 +177,54 @@ switch ($Command) {
   }
   'version' { Invoke-RestMethod "http://localhost:$apiPort/api/version" | ConvertTo-Json }
   'psql'    { docker compose exec postgres psql -U app -d app }
+
+  'sync-chart' {
+    node scripts/sync-chart-files.mjs
+    Assert-Exit 'sync-chart'
+  }
+  'chart-lint' {
+    node scripts/sync-chart-files.mjs
+    Assert-Exit 'sync-chart'
+    $helm = Resolve-DevOpsTool 'helm'
+    & $helm lint $chartPath -f $chartValues
+    Assert-Exit 'helm lint'
+    & $helm template $release $chartPath -n $namespace -f $chartValues | Out-Null
+    Assert-Exit 'helm template'
+    Write-Host "chart renders" -ForegroundColor Green
+  }
+  'k8s-up' {
+    $k3d = Resolve-DevOpsTool 'k3d'
+    $helm = Resolve-DevOpsTool 'helm'
+
+    node scripts/sync-chart-files.mjs
+    Assert-Exit 'sync-chart'
+
+    $existing = & $k3d cluster list --no-headers 2>$null | Select-String -SimpleMatch $cluster
+    if (-not $existing) {
+      & $k3d cluster create $cluster --servers 1 --agents 0 --port "${k8sPort}:80@loadbalancer" --wait
+      Assert-Exit 'k3d cluster create'
+    }
+
+    & $helm upgrade --install $release $chartPath --namespace $namespace --create-namespace -f $chartValues --wait --timeout 5m
+    Assert-Exit 'helm upgrade'
+
+    Write-Host "`nweb -> http://localhost:$k8sPort" -ForegroundColor Cyan
+  }
+  'k8s-deploy' {
+    $helm = Resolve-DevOpsTool 'helm'
+    node scripts/sync-chart-files.mjs
+    Assert-Exit 'sync-chart'
+    & $helm upgrade --install $release $chartPath --namespace $namespace --create-namespace -f $chartValues --wait --timeout 5m
+    Assert-Exit 'helm upgrade'
+  }
+  'k8s-status' { kubectl -n $namespace get pods,svc,ingress -o wide }
+  'k8s-smoke'  { Invoke-K8sSmoke }
+  'k8s-logs'   { kubectl -n $namespace logs -l app.kubernetes.io/component=api --tail=100 -f }
+  'k8s-down' {
+    $k3d = Resolve-DevOpsTool 'k3d'
+    & $k3d cluster delete $cluster
+    Assert-Exit 'k3d cluster delete'
+  }
 }
 
 Pop-Location

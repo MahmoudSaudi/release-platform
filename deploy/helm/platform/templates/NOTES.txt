@@ -1,0 +1,15 @@
+release-platform is deployed.
+
+  Web (through Traefik, published by k3d):
+    http://localhost:{{ .Values.ingress.externalPort }}/
+
+  Build identity the cluster is actually running:
+    curl -s http://localhost:{{ .Values.ingress.externalPort }}/api/version
+
+  api digest:    {{ .Values.images.api.digest }}
+  worker digest: {{ .Values.images.worker.digest }}
+  web digest:    {{ .Values.images.web.digest }}
+
+Inspect:
+  kubectl -n {{ .Release.Namespace }} get pods,svc,ingress
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ .Release.Name }}-api -f

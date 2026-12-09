@@ -9,7 +9,7 @@ FROM node:26-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 
-RUN addgroup -S app && adduser -S app -G app
+RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 
 # A runtime image needs node, not a package manager. Removing npm/npx/corepack
 # shrinks the image and deletes their bundled dependency tree (and its CVEs)
