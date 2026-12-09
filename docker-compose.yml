@@ -33,7 +33,7 @@ services:
     build:
       context: ./apps/api
       args:
-        APP_VERSION: ${APP_VERSION:-0.3.1}
+        APP_VERSION: ${APP_VERSION:-0.3.2}
         GIT_SHA: ${GIT_SHA:-dev}
     command: ["node", "src/migrate.js"]
     environment:
@@ -52,12 +52,12 @@ services:
     build:
       context: ./apps/api
       args:
-        APP_VERSION: ${APP_VERSION:-0.3.1}
+        APP_VERSION: ${APP_VERSION:-0.3.2}
         GIT_SHA: ${GIT_SHA:-dev}
     environment:
       PORT: 3000
       APP_ENV: ${APP_ENV:-local}
-      APP_VERSION: ${APP_VERSION:-0.3.1}
+      APP_VERSION: ${APP_VERSION:-0.3.2}
       GIT_SHA: ${GIT_SHA:-dev}
       DATABASE_URL: postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-devpass}@postgres:5432/${POSTGRES_DB:-app}
       SHUTDOWN_TIMEOUT_MS: 15000
@@ -82,10 +82,10 @@ services:
     build:
       context: ./apps/worker
       args:
-        APP_VERSION: ${APP_VERSION:-0.3.1}
+        APP_VERSION: ${APP_VERSION:-0.3.2}
         GIT_SHA: ${GIT_SHA:-dev}
     environment:
-      APP_VERSION: ${APP_VERSION:-0.3.1}
+      APP_VERSION: ${APP_VERSION:-0.3.2}
       GIT_SHA: ${GIT_SHA:-dev}
       DATABASE_URL: postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-devpass}@postgres:5432/${POSTGRES_DB:-app}
       WORKER_POLL_INTERVAL_MS: 1000
@@ -100,7 +100,7 @@ services:
     build:
       context: ./apps/web
       args:
-        APP_VERSION: ${APP_VERSION:-0.3.1}
+        APP_VERSION: ${APP_VERSION:-0.3.2}
     ports:
       - "${WEB_PORT:-8080}:8080"
     depends_on:

@@ -1,0 +1,63 @@
+{
+  "at": "2026-12-09T19:11:42.948Z",
+  "action": "upgrade",
+  "expectedFailure": false,
+  "identityBefore": {
+    "version": "0.3.0",
+    "imageDigest": "sha256:18823dfbfa8c6ad106f392d6fd40b373f9b189503bf844f5af1f2da29d3afc14",
+    "gitSha": "3f86e61ad3b7d6a2809a8c772eb56b099f6204fc"
+  },
+  "identityAfter": {
+    "version": "0.3.1",
+    "imageDigest": "sha256:acef44a6b714f0064a0b3d1f8233cfd262621dc516c9fcd5b581beea083af5e8",
+    "gitSha": "f488f55f74c77916f902ecbb020b5c7dfebf3c6d"
+  },
+  "actionResult": {
+    "action": "helm upgrade",
+    "duration_ms": 147488,
+    "output": "Release \"platform\" has been upgraded. Happy Helming!\nNAME: platform\nLAST DEPLOYED: Wed Dec  9 21:09:10 2026\nNAMESPACE: release-platform\nSTATUS: deployed\nREVISION: 4\nDESCRIPTION: Upgrade complete\nTEST SUITE: None\nNOTES:\nrelease-platform is deployed.\n\n  Web (through Traefik, published by k3d):\n    http://localhost:8090/\n\n  Build identity the cluster is actually running:\n    curl -s http://localhost:8090/api/version\n\n  api digest:    sha256:acef44a6b714f0064a0b3d1f8233cfd262621dc516c9fcd5b581beea083af5e8\n  worker digest: sha256:e7739a605da31c14f250e8d93c687a60d4e9ecbf91c0af993621bbc488bba184\n  web digest:    sha256:e35240f249a2f5eaf26aa10ddf81d74118a8d6899aa9e4909e8bc27fec4609bb\n\nInspect:\n  kubectl -n release-platform get pods,svc,ingress\n  kubectl -n release-platform logs deploy/platform-api -f"
+  },
+  "actionError": null,
+  "load": {
+    "url": "http://localhost:8090",
+    "startedAt": "2026-12-09T19:09:03.711Z",
+    "finishedAt": "2026-12-09T19:10:43.758Z",
+    "elapsedSeconds": 100.05,
+    "concurrency": 8,
+    "requests": 18681,
+    "ok": 18680,
+    "clientErrors": 0,
+    "serverErrors": 1,
+    "networkErrors": 0,
+    "rps": 186.7,
+    "avgMs": 42.8,
+    "p50Ms": 30,
+    "p95Ms": 90,
+    "p99Ms": 124,
+    "statusCounts": {
+      "200": 17776,
+      "201": 904,
+      "502": 1
+    },
+    "failures": [
+      {
+        "path": "/api/items",
+        "method": "POST",
+        "status": 502
+      }
+    ]
+  },
+  "edge": {
+    "total": 18683,
+    "serverErrors": 1,
+    "pods": 2,
+    "available": true
+  },
+  "checks": {
+    "clientClean": false,
+    "edgeClean": false,
+    "actionAsExpected": true,
+    "identityOk": true
+  },
+  "verdict": "fail"
+}
