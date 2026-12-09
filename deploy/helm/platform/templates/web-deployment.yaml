@@ -35,12 +35,16 @@ spec:
         # nginx resolves its upstreams once, at startup, and exits if the name
         # does not exist yet. On a cold cluster CoreDNS can still be starting,
         # which turned into a crash loop. Wait for the Service name instead.
+        #
+        # Fully qualified + trailing dot on purpose: busybox nslookup exits 1
+        # when an earlier name in the search path returns NXDOMAIN, even though
+        # it eventually resolves the short name.
         - name: wait-for-api
           image: {{ include "platform.image" (dict "name" "web" "image" .Values.images.web) | quote }}
           command:
             - sh
             - -c
-            - until nslookup api >/dev/null 2>&1; do echo "waiting for api to resolve"; sleep 2; done
+            - until nslookup api.{{ .Release.Namespace }}.svc.{{ .Values.clusterDomain }}. >/dev/null 2>&1; do echo "waiting for api to resolve"; sleep 2; done
           resources:
             requests:
               cpu: 5m

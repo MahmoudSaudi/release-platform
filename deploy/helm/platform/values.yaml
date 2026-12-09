@@ -5,6 +5,10 @@
 
 environment: local
 
+# Cluster DNS domain. Only used by the web initContainer to wait for the api
+# Service with a fully qualified name.
+clusterDomain: cluster.local
+
 images:
   api:
     repository: ghcr.io/mahmoudsaudi/release-platform/api
