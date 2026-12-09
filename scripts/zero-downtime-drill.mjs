@@ -7,12 +7,16 @@ import { printReport, runLoad } from './load.mjs';
 /**
  * Zero-downtime drill.
  *
- * Puts real traffic through the gateway, replaces the api pods in the middle of
- * it, and reports whether any user saw an error. Two independent sources must
- * agree before the drill passes:
+ * Puts real traffic through the gateway, changes the deployment in the middle
+ * of it, and reports whether any user saw an error. Two independent sources
+ * must agree before the drill passes:
  *
- *   1. the client (this process) - measured status codes
- *   2. nginx access logs       - what the edge actually answered
+ *   1. the client (this process)  - measured status codes
+ *   2. nginx access logs          - what the edge actually answered
+ *
+ * The edge logs are harvested continuously: a rolling update replaces the web
+ * pod too, so reading the log only at the end would silently measure the new
+ * pod and miss the interesting window.
  *
  * Claiming "zero downtime" without both is a story, not a measurement.
  */
@@ -31,6 +35,7 @@ function parseArgs(argv) {
     chart: 'deploy/helm/platform',
     values: null,
     atomic: false,
+    expectFailure: false,
     sets: [],
     out: null,
     kubectl: process.env.KUBECTL_BIN ?? 'kubectl',
@@ -49,6 +54,7 @@ function parseArgs(argv) {
     else if (flag === '--chart') args.chart = next();
     else if (flag === '--values') args.values = next();
     else if (flag === '--atomic') args.atomic = true;
+    else if (flag === '--expect-failure') args.expectFailure = true;
     else if (flag === '--set') args.sets.push(next());
     else if (flag === '--out') args.out = next();
     else if (flag === '--kubectl') args.kubectl = next();
@@ -71,25 +77,91 @@ function run(bin, args) {
   });
 }
 
-async function nginxServerErrors({ kubectl, namespace, since = '5m' }) {
-  try {
-    const logs = await run(kubectl, [
-      '-n',
-      namespace,
-      'logs',
-      'deploy/platform-web',
-      `--since=${since}`,
-      '--tail=-1',
-    ]);
-    let total = 0;
-    let serverErrors = 0;
-    for (const match of logs.matchAll(/"[A-Z]+ [^"]*" (\d{3}) /g)) {
-      total += 1;
-      if (Number(match[1]) >= 500) serverErrors += 1;
+const STATUS_LINE = /"[A-Z]+ [^"]*" (\d{3}) /;
+
+/**
+ * Harvest nginx access logs from every web pod for as long as the drill runs.
+ * Per-pod high-water marks make repeated reads incremental, and a pod that
+ * disappears gets one final read before its name is dropped.
+ */
+async function watchEdge({ kubectl, namespace, stop }) {
+  const perPod = new Map();
+  const live = new Set();
+
+  async function harvest(pod) {
+    let logs;
+    try {
+      logs = await run(kubectl, ['-n', namespace, 'logs', pod]);
+    } catch {
+      return;
     }
-    return { total, serverErrors, available: true };
+    const lines = logs.split('\n');
+    const state = perPod.get(pod) ?? { offset: 0, total: 0, serverErrors: 0 };
+    if (lines.length < state.offset) state.offset = 0; // container restarted
+    for (const line of lines.slice(state.offset)) {
+      const match = line.match(STATUS_LINE);
+      if (!match) continue;
+      state.total += 1;
+      if (Number(match[1]) >= 500) state.serverErrors += 1;
+    }
+    state.offset = lines.length;
+    perPod.set(pod, state);
+  }
+
+  async function listPods() {
+    try {
+      const out = await run(kubectl, [
+        '-n',
+        namespace,
+        'get',
+        'pods',
+        '-l',
+        'app.kubernetes.io/component=web',
+        '-o',
+        'jsonpath={.items[*].metadata.name}',
+      ]);
+      return out.split(/\s+/).filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
+  while (!stop()) {
+    const pods = await listPods();
+    for (const pod of pods) {
+      live.add(pod);
+      await harvest(pod);
+    }
+    for (const pod of [...live]) {
+      if (!pods.includes(pod)) {
+        await harvest(pod); // last chance before the pod is gone
+        live.delete(pod);
+      }
+    }
+    await sleep(3_000);
+  }
+
+  for (const pod of await listPods()) await harvest(pod);
+
+  let total = 0;
+  let serverErrors = 0;
+  for (const state of perPod.values()) {
+    total += state.total;
+    serverErrors += state.serverErrors;
+  }
+  return { total, serverErrors, pods: perPod.size, available: perPod.size > 0 };
+}
+
+async function identity(url) {
+  try {
+    const response = await fetch(`${url.replace(/\/$/, '')}/api/version`, {
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (!response.ok) return { status: response.status };
+    const body = await response.json();
+    return { version: body.version, imageDigest: body.imageDigest, gitSha: body.gitSha };
   } catch (err) {
-    return { total: 0, serverErrors: 0, available: false, error: err.message };
+    return { error: err.message };
   }
 }
 
@@ -139,13 +211,21 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     console.log(
-      'usage: node scripts/zero-downtime-drill.mjs [--action restart|upgrade] [--values file] [--atomic] [--duration 90] [--url ...]',
+      'usage: node scripts/zero-downtime-drill.mjs [--action restart|upgrade] [--values file] [--atomic]\n' +
+        '       [--expect-failure] [--duration 90] [--concurrency 8] [--url ...] [--out report.json]',
     );
     return;
   }
 
   console.log(`drill: ${args.action} under load for ${args.duration}s at ${args.url}`);
+  if (args.expectFailure) console.log('expecting the action to fail on purpose (failure drill)');
   console.log(`warmup ${args.warmup}s, then act while traffic keeps flowing\n`);
+
+  const before = await identity(args.url);
+  console.log(`identity before: ${before.version ?? '?'} ${before.imageDigest ?? before.error ?? ''}`);
+
+  let stopEdge = false;
+  const edgePromise = watchEdge({ kubectl: args.kubectl, namespace: args.namespace, stop: () => stopEdge });
 
   const loadPromise = runLoad({
     url: args.url,
@@ -155,37 +235,52 @@ async function main() {
 
   await sleep(args.warmup * 1000);
 
-  let actionResult;
+  let actionResult = null;
   let actionError = null;
   try {
     actionResult = await performAction(args);
     console.log(`action finished in ${(actionResult.duration_ms / 1000).toFixed(1)}s`);
   } catch (err) {
     actionError = err.message;
-    console.log(`action failed: ${err.message}`);
+    console.log(`action failed: ${err.message.split('\n')[0]}`);
   }
 
   const report = await loadPromise;
   printReport(report);
 
-  const edge = await nginxServerErrors({ kubectl: args.kubectl, namespace: args.namespace });
+  stopEdge = true;
+  const edge = await edgePromise;
   if (edge.available) {
-    console.log(`  nginx edge    ${edge.total} request(s), ${edge.serverErrors} 5xx`);
+    console.log(`  nginx edge    ${edge.total} request(s), ${edge.serverErrors} 5xx across ${edge.pods} pod(s)`);
   } else {
-    console.log(`  nginx edge    unavailable (${edge.error.split('\n')[0]})`);
+    console.log('  nginx edge    unavailable (no web pod logs could be read)');
   }
+
+  // Let the cluster settle so the identity read reflects the final state
+  // (relevant after an atomic rollback).
+  await sleep(3_000);
+  const after = await identity(args.url);
+  console.log(`identity after:  ${after.version ?? '?'} ${after.imageDigest ?? after.error ?? ''}`);
 
   const clientClean = report.serverErrors === 0 && report.networkErrors === 0;
   const edgeClean = !edge.available || edge.serverErrors === 0;
-  const passed = clientClean && edgeClean && actionError === null;
+  const actionAsExpected = args.expectFailure ? actionError !== null : actionError === null;
+  const identityOk = args.expectFailure
+    ? before.imageDigest === after.imageDigest
+    : true;
+  const passed = clientClean && edgeClean && actionAsExpected && identityOk;
 
   const result = {
     at: new Date().toISOString(),
     action: args.action,
+    expectedFailure: args.expectFailure,
+    identityBefore: before,
+    identityAfter: after,
     actionResult,
     actionError,
     load: report,
     edge,
+    checks: { clientClean, edgeClean, actionAsExpected, identityOk },
     verdict: passed ? 'pass' : 'fail',
   };
 

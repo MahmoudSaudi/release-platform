@@ -1,0 +1,140 @@
+{
+  "at": "2026-12-09T18:49:48.621Z",
+  "action": "upgrade",
+  "actionResult": {
+    "action": "helm upgrade",
+    "duration_ms": 203203,
+    "output": "Release \"platform\" has been upgraded. Happy Helming!\nNAME: platform\nLAST DEPLOYED: Wed Dec  9 20:46:26 2026\nNAMESPACE: release-platform\nSTATUS: deployed\nREVISION: 3\nDESCRIPTION: Upgrade complete\nTEST SUITE: None\nNOTES:\nrelease-platform is deployed.\n\n  Web (through Traefik, published by k3d):\n    http://localhost:8090/\n\n  Build identity the cluster is actually running:\n    curl -s http://localhost:8090/api/version\n\n  api digest:    sha256:18823dfbfa8c6ad106f392d6fd40b373f9b189503bf844f5af1f2da29d3afc14\n  worker digest: sha256:059c7607b2ab11754af831b2239229fd1f7fd89d4409981b3f1a8bb44aa1c291\n  web digest:    sha256:8c25a4b89046a4ff1f11b73f6465f7e87ea49f33cd3997c2737497ac46f4ad40\n\nInspect:\n  kubectl -n release-platform get pods,svc,ingress\n  kubectl -n release-platform logs deploy/platform-api -f"
+  },
+  "actionError": null,
+  "load": {
+    "url": "http://localhost:8090",
+    "startedAt": "2026-12-09T18:46:19.346Z",
+    "finishedAt": "2026-12-09T18:47:49.436Z",
+    "elapsedSeconds": 90.09,
+    "concurrency": 8,
+    "requests": 4401,
+    "ok": 4009,
+    "clientErrors": 0,
+    "serverErrors": 392,
+    "networkErrors": 0,
+    "rps": 48.9,
+    "avgMs": 163.3,
+    "p50Ms": 84,
+    "p95Ms": 449,
+    "p99Ms": 3010,
+    "statusCounts": {
+      "200": 3824,
+      "201": 185,
+      "500": 392
+    },
+    "failures": [
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/jobs",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/jobs",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      },
+      {
+        "path": "/api/items",
+        "method": "GET",
+        "status": 500
+      }
+    ]
+  },
+  "edge": {
+    "total": 0,
+    "serverErrors": 0,
+    "available": true
+  },
+  "verdict": "fail"
+}

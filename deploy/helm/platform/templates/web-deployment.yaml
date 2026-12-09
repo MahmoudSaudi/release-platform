@@ -8,6 +8,9 @@ metadata:
 spec:
   replicas: {{ .Values.web.replicas }}
   revisionHistoryLimit: 3
+  # A pod must stay ready for 5s before it counts as available: a container
+  # that comes up, fails once and restarts would otherwise be promoted.
+  minReadySeconds: 5
   strategy:
     type: RollingUpdate
     rollingUpdate:

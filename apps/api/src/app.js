@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { config } from './config.js';
+import { isDependencyError } from './errors.js';
 import { metrics, renderMetrics } from './metrics.js';
 import { router } from './routes.js';
 import { log } from './util.js';
@@ -50,8 +51,16 @@ export function createApp() {
 
   // Four arguments are required for Express to treat this as an error handler.
   app.use((err, req, res, _next) => {
+    // A dependency being down is not this process's bug. Report it as
+    // retryable so clients (and proxies) behave correctly, and so the error
+    // rate tells you which layer actually failed.
+    if (isDependencyError(err)) {
+      log('warn', 'dependency_unavailable', { id: req.id, error: err.message });
+      res.setHeader('Retry-After', '1');
+      return res.status(503).json({ error: 'dependency unavailable' });
+    }
     log('error', 'unhandled_error', { id: req.id, error: err.message });
-    res.status(500).json({ error: 'internal error' });
+    return res.status(500).json({ error: 'internal error' });
   });
 
   return app;
