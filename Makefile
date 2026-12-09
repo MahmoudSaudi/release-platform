@@ -2,9 +2,10 @@
 SHELL := /bin/sh
 COMPOSE ?= docker compose
 
-APP_VERSION ?= 0.2.2
+APP_VERSION ?= 0.3.0
 GIT_SHA ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 DATABASE_URL ?= postgres://app:devpass@localhost:5433/app
+MIGRATIONS_DIR ?= $(CURDIR)/db/migrations
 
 K3D ?= k3d
 HELM ?= helm
@@ -19,8 +20,8 @@ export GIT_SHA
 .DEFAULT_GOAL := help
 
 .PHONY: help up down ps logs build rebuild reset smoke lint test verify scan ci \
-        sync-chart chart-lint k8s-up k8s-deploy k8s-status k8s-smoke k8s-logs k8s-down \
-        version psql
+        migrate seed sync-chart chart-lint k8s-up k8s-deploy k8s-status k8s-smoke k8s-logs k8s-down \
+        load drill version psql
 
 help: ## list available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -56,7 +57,7 @@ lint: ## static analysis (same command as CI)
 	npm --prefix apps/api run lint
 	npm --prefix apps/worker run lint
 
-test: ## unit/integration tests (requires the database to be up)
+test: migrate ## unit/integration tests (requires the database to be up)
 	DATABASE_URL="$(DATABASE_URL)" npm --prefix apps/api test
 	DATABASE_URL="$(DATABASE_URL)" npm --prefix apps/worker test
 
@@ -71,6 +72,19 @@ scan: ## vulnerability scan of the locally built images
 		--exit-code 1 release-platform-web:latest
 
 ci: verify build scan ## the full local equivalent of the pipeline
+
+migrate: ## apply pending migrations to the compose database
+	DATABASE_URL="$(DATABASE_URL)" MIGRATIONS_DIR="$(MIGRATIONS_DIR)" npm --prefix apps/api run migrate
+
+seed: ## dev-only demo rows (not a migration)
+	$(COMPOSE) exec -T postgres psql -U "$${POSTGRES_USER:-app}" -d "$${POSTGRES_DB:-app}" < db/seed.sql
+
+load: ## generate traffic against the compose stack and report status codes
+	node scripts/load.mjs --url "http://localhost:$${WEB_PORT:-8080}" --duration "$${DURATION:-30}" --concurrency "$${CONCURRENCY:-8}"
+
+drill: ## zero-downtime drill on k3d (rolling restart under load)
+	node scripts/zero-downtime-drill.mjs --url "http://localhost:$(K8S_PORT)" --duration 90 --concurrency 8 \
+		--action restart --release $(RELEASE) --namespace $(NAMESPACE)
 
 sync-chart: ## copy db/init into the chart (single source of truth)
 	node scripts/sync-chart-files.mjs

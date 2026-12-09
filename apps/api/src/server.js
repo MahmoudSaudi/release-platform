@@ -36,6 +36,13 @@ async function shutdown(signal) {
       process.exit(1);
     }
   });
+
+  // server.close() stops new connections but leaves idle keep-alive sockets
+  // open until their timeout. Those are exactly the connections a proxy like
+  // nginx pools and reuses: closing them now makes the proxy reconnect to a
+  // ready pod instead of writing into a dying one. This is the difference
+  // between "graceful on paper" and zero 5xx during a rollout.
+  server.closeIdleConnections?.();
 }
 
 for (const signal of ['SIGTERM', 'SIGINT']) {

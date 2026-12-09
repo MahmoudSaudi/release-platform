@@ -13,6 +13,7 @@
 param(
   [Parameter(Position = 0)]
   [ValidateSet('up', 'down', 'ps', 'logs', 'build', 'rebuild', 'reset', 'smoke', 'lint', 'test', 'verify', 'scan', 'version', 'psql',
+    'migrate', 'seed', 'load', 'drill',
     'sync-chart', 'chart-lint', 'k8s-up', 'k8s-deploy', 'k8s-status', 'k8s-smoke', 'k8s-logs', 'k8s-down')]
   [string]$Command = 'up'
 )
@@ -163,10 +164,33 @@ switch ($Command) {
     Assert-Exit 'worker lint'
   }
   'test' {
+    & $PSCommandPath migrate
     npm --prefix apps/api test
     Assert-Exit 'api tests'
     npm --prefix apps/worker test
     Assert-Exit 'worker tests'
+  }
+  'migrate' {
+    $env:MIGRATIONS_DIR = Join-Path $root 'db/migrations'
+    npm --prefix apps/api run migrate
+    Assert-Exit 'migrate'
+  }
+  'seed' {
+    # PowerShell has no `<` redirection; pipe the file instead.
+    Get-Content "$root\db\seed.sql" -Raw | docker compose exec -T postgres psql -U app -d app
+    Assert-Exit 'seed'
+  }
+  'load' {
+    $duration = if ($env:DURATION) { $env:DURATION } else { '30' }
+    $concurrency = if ($env:CONCURRENCY) { $env:CONCURRENCY } else { '8' }
+    node scripts/load.mjs --url "http://localhost:$webPort" --duration $duration --concurrency $concurrency
+    Assert-Exit 'load'
+  }
+  'drill' {
+    $env:HELM_BIN = Resolve-DevOpsTool 'helm'
+    $env:KUBECTL_BIN = (Get-Command kubectl).Source
+    node scripts/zero-downtime-drill.mjs --url "http://localhost:$k8sPort" --duration 90 --concurrency 8 --action restart --release $release --namespace $namespace
+    Assert-Exit 'drill'
   }
   'verify' {
     & $PSCommandPath lint

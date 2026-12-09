@@ -1,0 +1,18 @@
+{{/*
+Migration SQL is generated from db/migrations by scripts/sync-chart-files.mjs.
+Helm can only read files inside the chart, so the copy is the price of a
+single source of truth.
+*/}}
+{{- $migrations := (.Files.Glob "files/migrations/*.sql").AsConfig -}}
+{{- if not $migrations -}}
+{{- fail "files/migrations is empty: run `node scripts/sync-chart-files.mjs` (or `make sync-chart`) before rendering the chart" -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-migrations
+  labels:
+    {{- include "platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+data:
+{{ $migrations | indent 2 }}

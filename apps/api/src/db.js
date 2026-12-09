@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { config } from './config.js';
+import { REQUIRED_SCHEMA_VERSION } from './schema.js';
 import { log } from './util.js';
 
 export const pool = new pg.Pool({
@@ -25,6 +26,25 @@ export async function ping() {
     return true;
   } finally {
     client.release();
+  }
+}
+
+/**
+ * True when the schema this build needs has been applied.
+ *
+ * A pod that talks to a database without its migrations is ready in the TCP
+ * sense and broken in the API sense. Readiness must reflect the API.
+ */
+export async function schemaReady() {
+  try {
+    const { rows } = await pool.query(
+      'SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1) AS ok',
+      [REQUIRED_SCHEMA_VERSION],
+    );
+    return rows[0].ok === true;
+  } catch {
+    // The ledger table itself may not exist yet.
+    return false;
   }
 }
 

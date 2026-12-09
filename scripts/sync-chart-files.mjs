@@ -2,12 +2,12 @@ import { cpSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
- * Helm can only read files inside the chart directory, so the schema in
- * db/init must be copied in before rendering. Copying (instead of duplicating
- * by hand) keeps docker compose and the cluster on one source of truth.
+ * Helm can only read files inside the chart directory, so the migration SQL
+ * must be copied in before rendering. Copying (instead of duplicating by hand)
+ * keeps docker compose and the cluster on one source of truth.
  */
-const source = resolve('db/init');
-const target = resolve('deploy/helm/platform/files/db-init');
+const source = resolve('db/migrations');
+const target = resolve('deploy/helm/platform/files/migrations');
 
 rmSync(target, { recursive: true, force: true });
 mkdirSync(target, { recursive: true });
@@ -25,4 +25,4 @@ for (const file of files) {
   cpSync(resolve(source, file), resolve(target, file));
 }
 
-console.log(`synced ${files.length} file(s) from db/init into the chart`);
+console.log(`synced ${files.length} migration(s) from db/migrations into the chart`);

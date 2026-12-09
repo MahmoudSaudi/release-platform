@@ -36,6 +36,45 @@ spec:
         runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # Migrate before serving, once per pod, serialized cluster-wide by a
+        # PostgreSQL advisory lock inside the runner.
+        #
+        # Not a Helm hook on purpose: a post-install hook combined with
+        # `helm --wait` deadlocks on a fresh install (pods cannot become ready
+        # before the schema exists, and the hook does not run before --wait
+        # finishes). See ADR-017.
+        - name: migrate
+          image: {{ include "platform.image" (dict "name" "api" "image" .Values.images.api) | quote }}
+          command: ["node", "src/migrate.js"]
+          env:
+            - name: MIGRATIONS_DIR
+              value: /app/migrations
+            - name: MIGRATION_WAIT_SECONDS
+              value: "120"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-postgres
+                  key: url
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 300m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: migrations
+              mountPath: /app/migrations
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: api
           image: {{ include "platform.image" (dict "name" "api" "image" .Values.images.api) | quote }}
@@ -102,5 +141,8 @@ spec:
             - name: tmp
               mountPath: /tmp
       volumes:
+        - name: migrations
+          configMap:
+            name: {{ .Release.Name }}-migrations
         - name: tmp
           emptyDir: {}

@@ -61,10 +61,10 @@ jobs:
           npm --prefix apps/api run lint
           npm --prefix apps/worker run lint
 
-      - name: Apply schema
-        run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/init/001_schema.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/init/002_seed.sql
+      - name: Migrate
+        run: npm --prefix apps/api run migrate
+        env:
+          MIGRATIONS_DIR: ${{ github.workspace }}/db/migrations
 
       - name: Test
         run: |

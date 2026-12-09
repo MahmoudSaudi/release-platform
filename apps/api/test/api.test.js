@@ -87,6 +87,24 @@ describe('items', () => {
     const missing = await call(`/api/items/${created.body.id}`, { method: 'DELETE' });
     assert.equal(missing.response.status, 404);
   });
+
+  it('accepts the optional note added by migration 0002 and rejects oversized ones', async () => {
+    const name = `note-${Date.now()}`;
+
+    const created = await jsonPost('/api/items', { name, note: 'expand before contract' });
+    assert.equal(created.response.status, 201);
+    assert.equal(created.body.note, 'expand before contract');
+
+    const omitted = await jsonPost('/api/items', { name: `${name}-plain` });
+    assert.equal(omitted.response.status, 201, 'note is optional: old clients keep working');
+    assert.equal(omitted.body.note, null);
+
+    const tooLong = await jsonPost('/api/items', { name: `${name}-long`, note: 'x'.repeat(501) });
+    assert.equal(tooLong.response.status, 400);
+
+    await call(`/api/items/${created.body.id}`, { method: 'DELETE' });
+    await call(`/api/items/${omitted.body.id}`, { method: 'DELETE' });
+  });
 });
 
 describe('jobs', () => {

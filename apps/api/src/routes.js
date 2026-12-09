@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { config } from './config.js';
-import { pool, ping } from './db.js';
+import { ping, pool, schemaReady } from './db.js';
 import { isReady } from './state.js';
 
 export const router = Router();
@@ -22,10 +22,14 @@ router.get(
     }
     try {
       await ping();
-      return res.json({ status: 'ready' });
     } catch (err) {
       return res.status(503).json({ status: 'not_ready', error: err.message });
     }
+    // Reachable database, wrong schema = still not safe to serve.
+    if (!(await schemaReady())) {
+      return res.status(503).json({ status: 'migrating' });
+    }
+    return res.json({ status: 'ready' });
   }),
 );
 
@@ -45,7 +49,7 @@ router.get(
   '/api/items',
   wrap(async (req, res) => {
     const { rows } = await pool.query(
-      'SELECT id, name, created_at FROM items ORDER BY id DESC LIMIT 100',
+      'SELECT id, name, note, created_at FROM items ORDER BY id DESC LIMIT 100',
     );
     res.json({ items: rows });
   }),
@@ -58,9 +62,17 @@ router.post(
     if (name.length < 1 || name.length > 80) {
       return res.status(400).json({ error: 'name must be between 1 and 80 characters' });
     }
+    // Added in migration 0002. Optional, so clients written against the
+    // previous release keep working unchanged.
+    const rawNote = req.body?.note;
+    if (rawNote !== undefined && (typeof rawNote !== 'string' || rawNote.length > 500)) {
+      return res.status(400).json({ error: 'note must be a string of at most 500 characters' });
+    }
+    const note = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim() : null;
+
     const { rows } = await pool.query(
-      'INSERT INTO items (name) VALUES ($1) RETURNING id, name, created_at',
-      [name],
+      'INSERT INTO items (name, note) VALUES ($1, $2) RETURNING id, name, note, created_at',
+      [name, note],
     );
     return res.status(201).json(rows[0]);
   }),

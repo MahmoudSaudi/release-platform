@@ -1,6 +1,6 @@
 {
   "name": "@release-platform/api",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "HTTP API for release-platform. Serves build identity, readiness and the demo domain.",
@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "migrate": "node src/migrate.js",
     "lint": "eslint .",
     "test": "node --test"
   },
