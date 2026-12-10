@@ -120,9 +120,12 @@ jobs:
           VERSION: ${{ steps.subject.outputs.version }}
           COMMIT: ${{ steps.subject.outputs.commit }}
         run: |
-          args=(--tag "$TAG" --version "$VERSION" --commit "$COMMIT" --gate "$PARITY_GATE")
+          # A distinct output name keeps the runner artifact separate from the
+          # committed local drill evidence.
+          args=(--tag "$TAG" --version "$VERSION" --commit "$COMMIT" --gate "$PARITY_GATE"
+            --out docs/evidence/jenkins-parity-runner.json)
           if [ -f release-artifact/release.json ]; then
-            args+=(--release release-artifact/release.json --out docs/evidence/jenkins-parity-release.json)
+            args+=(--release release-artifact/release.json)
           else
             args+=(--release "docs/evidence/actions-release-v0.3.3.json")
           fi
@@ -133,7 +136,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: jenkins-parity
-          path: docs/evidence/jenkins-parity-*.json
+          path: docs/evidence/jenkins-parity-runner.json
           if-no-files-found: warn
 
       - name: Logs on failure

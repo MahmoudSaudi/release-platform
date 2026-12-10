@@ -94,6 +94,8 @@ jobs:
 
       - name: Verify the published artifact
         env:
+          # Same definition, but the evidence must say which engine ran it.
+          PARITY_ENGINE: actions
           TAG: ${{ steps.subject.outputs.tag }}
           VERSION: ${{ steps.subject.outputs.version }}
           COMMIT: ${{ steps.subject.outputs.commit }}
