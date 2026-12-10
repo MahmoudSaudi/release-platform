@@ -14,7 +14,7 @@ param(
   [Parameter(Position = 0)]
   [ValidateSet('up', 'down', 'ps', 'logs', 'build', 'rebuild', 'reset', 'smoke', 'lint', 'test', 'verify', 'scan', 'version', 'psql',
     'migrate', 'seed', 'load', 'drill',
-    'sync-chart', 'chart-lint', 'k8s-up', 'k8s-deploy', 'k8s-status', 'k8s-smoke', 'k8s-logs', 'k8s-down')]
+    'sync-chart', 'chart-lint', 'k8s-up', 'k8s-deploy', 'k8s-status', 'k8s-smoke', 'k8s-logs', 'k8s-down', 'k8s-seed')]
   [string]$Command = 'up'
 )
 
@@ -246,6 +246,10 @@ switch ($Command) {
   }
   'k8s-status' { kubectl -n $namespace get pods,svc,ingress -o wide }
   'k8s-smoke'  { Invoke-K8sSmoke }
+  'k8s-seed' {
+    Get-Content "$root\db\seed.sql" -Raw | kubectl -n $namespace exec -i "$release-postgres-0" -- psql -U app -d app
+    Assert-Exit 'k8s-seed'
+  }
   'k8s-logs'   { kubectl -n $namespace logs -l app.kubernetes.io/component=api --tail=100 -f }
   'k8s-down' {
     $k3d = Resolve-DevOpsTool 'k3d'

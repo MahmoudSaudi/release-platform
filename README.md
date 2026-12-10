@@ -15,7 +15,7 @@
 | 0 | الهيكل + Docker + Nginx + Postgres + Worker + smoke | ✅ مكتملة |
 | 1 | CI: lint + tests + scan + push by digest | ✅ مكتملة |
 | 2 | k3d + Helm + probes + resources | ✅ مكتملة |
-| 3 | نشر بلا توقف + سياسة migrations + تمرين فشل | ⏳ |
+| 3 | نشر بلا توقف + سياسة migrations + تمرين فشل | ✅ مكتملة |
 | 4 | تكافؤ Jenkins → Actions والهجرة | ⏳ |
 | 5 | k3s على VPS + Linux hardening + SLO | ⏳ |
 | 6 | تثبيت الـ digest + الأسرار | ⏳ |
@@ -42,12 +42,15 @@ make smoke
 | postgres | localhost:5433 | مستخدم `app` / قاعدة `app` |
 | worker | — | بلا منفذ، يسحب المهام من قاعدة البيانات |
 
-إعادة بناء من الصفر بعد تغيير السكيمّا:
+إعادة بناء من الصفر (السكيمّا تُبنى بالترحيلات، لا بسكربتات تُنسخ مرة واحدة):
 ```powershell
-.\scripts\dev.ps1 reset     # أو: make reset
+.\scripts\dev.ps1 reset     # يمسح الـ volume ثم يعيد الترحيل
+.\scripts\dev.ps1 migrate   # تطبيق الترحيلات المعلّقة فقط
+.\scripts\dev.ps1 seed      # بيانات عرض (ليست ترحيلاً)
 ```
 
-> سكربتات `db/init` تعمل **فقط** على volume فارغ.
+> قاعدة الترحيلات: **إضافي فقط**. القديم يخدم والجديد يُقلع ويطبّق الترحيل في نفس اللحظة،
+> لذا `DROP`/`RENAME` ممنوعة في نفس الإصدار. التفاصيل في [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 
 ## Kubernetes (k3d + Helm)
 
@@ -65,16 +68,28 @@ make smoke
 deploy/helm/platform   chart واحد: api · worker · web · postgres · ingress
 ```
 
+### إثبات النشر بلا توقف
+
+```powershell
+.\scripts\dev.ps1 load     # حركة مستمرة + توزيع أكواد الحالة + p50/p95/p99
+.\scripts\dev.ps1 drill    # إعادة تشغيل متدحرج أثناء الحمل، والحكم على النتيجة
+```
+
+التمرين يقيس مصدرين مستقلين ويشترط اتفاقهما: العميل، وسجل nginx الفعلي.
+كل صف في `docs/evidence/` كان تمريناً حقيقياً، وأحدها فشل فعلاً وكشف عيبين
+في هذا المشروع (انظر [`docs/SLO.md`](docs/SLO.md)).
+
 ## الهيكل
 
 ```
-apps/api      خدمة HTTP: هوية البناء، الصحة، وCRUD
+apps/api      خدمة HTTP: هوية البناء، الصحة، CRUD، وmigration runner
 apps/worker   عامل خلفي: FOR UPDATE SKIP LOCKED
 apps/web      Nginx: static + reverse proxy (سجل بـ rt/urt)
-db/init       سكيمّا أولية + seed
+db/migrations ترحيلات SQL مرقّمة (المصدر الوحيد للسكيمّا)
+db/seed.sql   بيانات عرض للتطوير فقط — ليست ترحيلاً
 deploy/helm   chart الـ platform (k3d محلياً، k3s لاحقاً بنفس الـ chart)
-scripts       smoke.sh · k8s-smoke.sh · sync-chart-files.mjs · dev.ps1 (ويندوز)
-docs          ARCHITECTURE · DECISIONS · KUBERNETES · RUNBOOK · SLO · DEMO
+scripts       smoke.sh · k8s-smoke.sh · load.mjs · zero-downtime-drill.mjs · dev.ps1
+docs          ARCHITECTURE · DECISIONS · KUBERNETES · RUNBOOK · SLO · CI · evidence/
 ```
 
 ## ما تثبته المرحلة 0
@@ -94,7 +109,7 @@ docs          ARCHITECTURE · DECISIONS · KUBERNETES · RUNBOOK · SLO · DEMO
 ## CI/CD
 
 ```powershell
-.\scripts\dev.ps1 verify   # lint + 11 اختباراً — نفس ما يفعله CI أولاً
+.\scripts\dev.ps1 verify   # lint + 19 اختباراً — نفس ما يفعله CI أولاً
 .\scripts\dev.ps1 scan     # trivy على الصور المحلية
 ```
 ```bash
@@ -118,3 +133,23 @@ git tag v0.1.0 && git push origin v0.1.0   # إصدار: ثلاث صور + relea
   فأُزيل npm من صورة التشغيل — الإصلاح في السبب، لا في ملف تجاهل.
 - `stack` job يثبت أن `clone → compose up --wait → smoke` يعمل على نظافة.
 - ملفات الـ workflow تُفحص بـ `actionlint` قبل الدفع.
+
+## ما تثبته المرحلة 3
+
+- **الترحيلات تحلّ محل `db/init`**: `db/migrations` + جدول `schema_migrations` (version + checksum)،
+  قفل `pg_advisory_lock` واحد على مستوى الكلاستر، معاملة واحدة لكل ملف، ورفض أي ملف عُدّل بعد تطبيقه.
+  المحرّك يعمل كـ `initContainer` قبل الـ api، والجاهزية تتحقق من إصدار السكيمّا المطلوب
+  (ADR-017).
+- **قاعدة expand/contract مُبرهَنة**: ترقية v0.3.1 → v0.3.2 تمت والكود القديم يخدم، لأن الترحيل
+  إضافي. الـ rollback عاد بنفس الـ digest، وهذا مستحيل لو كان الترحيل يحذف.
+- **"صفر توقف" صار رقماً**: 50,940 طلباً عبر ثلاثة تمارين (ترقية، إعادة تشغيل، فشل متعمَّد + rollback
+  تلقائي) بصفر 5xx من العميل **ومن** سجل nginx. كل ملف في `docs/evidence/`.
+- **القياس كشف عيبين حقيقيين في هذا المشروع**، لا في المشاريع الأخرى:
+  1. تغيير الـ chart أعاد إنشاء postgres → 392 خطأ 500 في 100 ثانية، والـ api كان يحوّل انقطاع
+     القاعدة إلى `500` بدل `503`.
+  2. طلب `POST` واحد من 18,681 ضاع في اتصال keep-alive مجمَّع في nginx أثناء التبديل → أُلغي
+     الـ upstream keepalive بتكلفة صفر في p95 (ADR-020).
+- **الفشل له مسار محسوب**: digest خاطئ + `--rollback-on-failure` → القديم يظل يخدم، Helm يتراجع
+  تلقائياً، والتمرين يتحقق من حدوث تراجع فعلي في `helm history` لا من مجرد عودة الاسم.
+- **نقد ذاتي موثّق**: أثناء تمرين الـ rollback أعلن التطبيق إصداراً غير إصداره لأن الـ chart كان
+  يكتب فوق `APP_VERSION`؛ الـ digest وحده قال الحقيقة، وهو سبب ADR-021.

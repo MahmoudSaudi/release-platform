@@ -1,0 +1,59 @@
+{
+  "at": "2026-12-10T09:47:34.990Z",
+  "action": "upgrade",
+  "expectedFailure": false,
+  "identityBefore": {
+    "version": "0.3.2",
+    "imageDigest": "sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1",
+    "gitSha": "4a539068c7bdfe2347a26d6eaceed2f84a7cf39c"
+  },
+  "identityAfter": {
+    "version": "0.3.3",
+    "imageDigest": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad",
+    "gitSha": "64561135e9dc84a29140ae8fffc0f546fcfdabad"
+  },
+  "actionResult": {
+    "action": "helm upgrade",
+    "rollbackFlag": "--rollback-on-failure",
+    "duration_ms": 30916,
+    "output": "Release \"platform\" has been upgraded. Happy Helming!\nNAME: platform\nLAST DEPLOYED: Thu Dec 10 11:45:47 2026\nNAMESPACE: release-platform\nSTATUS: deployed\nREVISION: 4\nDESCRIPTION: Upgrade complete\nTEST SUITE: None\nNOTES:\nrelease-platform is deployed.\n\n  Web (through Traefik, published by k3d):\n    http://localhost:8090/\n\n  Build identity the cluster is actually running:\n    curl -s http://localhost:8090/api/version\n\n  api digest:    sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad\n  worker digest: sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87\n  web digest:    sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0\n\nInspect:\n  kubectl -n release-platform get pods,svc,ingress\n  kubectl -n release-platform logs deploy/platform-api -f"
+  },
+  "actionError": null,
+  "load": {
+    "url": "http://localhost:8090",
+    "startedAt": "2026-12-10T09:45:41.138Z",
+    "finishedAt": "2026-12-10T09:47:21.201Z",
+    "elapsedSeconds": 100.06,
+    "concurrency": 8,
+    "requests": 16163,
+    "ok": 16163,
+    "clientErrors": 0,
+    "serverErrors": 0,
+    "networkErrors": 0,
+    "rps": 161.5,
+    "avgMs": 49.5,
+    "p50Ms": 45,
+    "p95Ms": 96,
+    "p99Ms": 173,
+    "statusCounts": {
+      "200": 15340,
+      "201": 823
+    },
+    "failures": []
+  },
+  "edge": {
+    "total": 16163,
+    "serverErrors": 0,
+    "pods": 2,
+    "available": true
+  },
+  "rollback": null,
+  "checks": {
+    "clientClean": true,
+    "edgeClean": true,
+    "actionAsExpected": true,
+    "identityOk": true,
+    "rollbackOk": true
+  },
+  "verdict": "pass"
+}

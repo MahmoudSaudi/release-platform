@@ -21,7 +21,7 @@ export GIT_SHA
 
 .PHONY: help up down ps logs build rebuild reset smoke lint test verify scan ci \
         migrate seed sync-chart chart-lint k8s-up k8s-deploy k8s-status k8s-smoke k8s-logs k8s-down \
-        load drill version psql
+        k8s-seed k8s-migrate-status load drill version psql
 
 help: ## list available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -86,7 +86,7 @@ drill: ## zero-downtime drill on k3d (rolling restart under load)
 	node scripts/zero-downtime-drill.mjs --url "http://localhost:$(K8S_PORT)" --duration 90 --concurrency 8 \
 		--action restart --release $(RELEASE) --namespace $(NAMESPACE)
 
-sync-chart: ## copy db/init into the chart (single source of truth)
+sync-chart: ## copy db/migrations into the chart (single source of truth)
 	node scripts/sync-chart-files.mjs
 
 chart-lint: sync-chart ## render the chart without a cluster
@@ -119,6 +119,13 @@ k8s-smoke: ## prove the cluster runs the immutable artifact end to end
 
 k8s-logs: ## follow api logs from the cluster
 	kubectl -n $(NAMESPACE) logs -l app.kubernetes.io/component=api --tail=100 -f
+
+k8s-seed: ## dev-only demo rows in the cluster database (not a migration)
+	kubectl -n $(NAMESPACE) exec -i $(RELEASE)-postgres-0 -- psql -U $${POSTGRES_USER:-app} -d $${POSTGRES_DB:-app} < db/seed.sql
+
+k8s-migrate-status: ## show applied/pending migrations in the cluster
+	@MIGRATIONS_DIR=$(CURDIR)/db/migrations DATABASE_URL="$$(kubectl -n $(NAMESPACE) get secret $(RELEASE)-postgres -o jsonpath='{.data.url}' | base64 -d)" \
+		npm --prefix apps/api run migrate -- --status
 
 k8s-down: ## delete the k3d cluster
 	$(K3D) cluster delete $(CLUSTER)

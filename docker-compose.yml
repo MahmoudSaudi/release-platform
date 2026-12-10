@@ -24,11 +24,15 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    # Docker Desktop restarts the engine on its own; without this the stack
+    # stays down and every local test fails with ECONNREFUSED. Measured.
+    restart: unless-stopped
     logging: *default-logging
 
-  # One-shot migration step. In Kubernetes this is a Helm pre-upgrade Job; here
-  # it is a service that must exit 0 before the api starts. Same artifact, same
-  # SQL files, same ledger table — only the orchestrator differs.
+  # One-shot migration step. In Kubernetes the same artifact runs as an
+  # initContainer before the api serves (ADR-017); here it is a service that
+  # must exit 0 before the api starts. Same SQL, same ledger table — only the
+  # orchestrator differs.
   migrate:
     build:
       context: ./apps/api
@@ -76,6 +80,7 @@ services:
       start_period: 10s
     # Mirrors Kubernetes terminationGracePeriodSeconds in later phases.
     stop_grace_period: 30s
+    restart: unless-stopped
     logging: *default-logging
 
   worker:
@@ -94,6 +99,7 @@ services:
       postgres:
         condition: service_healthy
     stop_grace_period: 30s
+    restart: unless-stopped
     logging: *default-logging
 
   web:
@@ -112,6 +118,7 @@ services:
       timeout: 3s
       retries: 12
       start_period: 5s
+    restart: unless-stopped
     logging: *default-logging
 
 volumes:

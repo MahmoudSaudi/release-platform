@@ -40,9 +40,9 @@ deploy/helm/platform/
     postgres-statefulset.yaml
     postgres-service.yaml
     postgres-secret.yaml
-    postgres-init-configmap.yaml  # مولَّد من db/init
+    migrations-configmap.yaml    # مولَّد من db/migrations
     ingress.yaml            # Traefik المدمج في k3d، بلا host rule
-  files/db-init/            # مولَّد، غير مُلتزَم في git
+  files/migrations/         # مولَّد، غير مُلتزَم في git
 ```
 
 ### لماذا الـ chart يرفض الـ tag
@@ -91,9 +91,19 @@ images.worker.digest is empty: this chart deploys by digest, never by tag
 ### قاعدة البيانات
 
 `StatefulSet` بـ `volumeClaimTemplates` على storage class `local-path` (المدمج في k3s).
-ملفات `db/init/*.sql` تُنسخ إلى الـ chart بـ `scripts/sync-chart-files.mjs`، وتُركَّب كـ ConfigMap على
-`/docker-entrypoint-initdb.d` — أي أن **مصدر الحقيقة واحد** بين compose والكلاستر.
-هذه تهيئة أولية فقط (تعمل على volume فارغ)؛ سياسة migrations الحقيقية هي المرحلة 3.
+لا يوجد أي سكربت `initdb`: قاعدة البيانات تُقلع فارغة، والسكيمّا تُبنى بالترحيلات.
+
+`db/migrations/*.sql` تُنسخ إلى الـ chart بـ `scripts/sync-chart-files.mjs` وتُركَّب كـ ConfigMap،
+ويشغّلها **initContainer** داخل pod الـ api قبل الحاوية نفسها (`node src/migrate.js`).
+أي أن **مصدر الحقيقة واحد** بين compose والكلاستر: نفس الملفات، نفس المُشغِّل، نفس جدول
+`schema_migrations`. الفرق الوحيد هو من يستدعيه.
+
+سبب اختيار `initContainer` بدل Helm hook موثّق في ADR-017: الـ hook مع `--wait` يخلق deadlock
+على تركيب جديد. الثمن المقبول أن كل pod جديد يشغّل المُشغِّل (no-op بعد أول مرة، محمي بقفل).
+
+> درس مدفوع الثمن: تغيير قالب pod الـ postgres (مثل إزالة mount القديم) **يعيد تشغيل قاعدة
+> البيانات**، فتتوقف الكتابة ثوانٍ. حدث فعلاً في تمرين v0.3.0 وأنتج 392 خطأ `500`. لهذا
+> لا يُلمس قالب postgres في إصدارات التطبيق، ولذلك الأرقام النهائية (v0.3.3) بلا أي خطأ.
 
 ## ما هو مقصود ألا يكون موجوداً
 

@@ -1,6 +1,6 @@
 # Overlay for the local k3d cluster.
 #
-# The digests below are the exact artifacts produced by the v0.3.2 release run
+# The digests below are the exact artifacts produced by the v0.3.3 release run
 # and recorded in release.json. Regenerate them with:
 #   gh run download <run-id> -n release-manifest -D .
 #
@@ -11,13 +11,13 @@ environment: local
 images:
   api:
     repository: ghcr.io/mahmoudsaudi/release-platform/api
-    digest: sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1
+    digest: sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad
   worker:
     repository: ghcr.io/mahmoudsaudi/release-platform/worker
-    digest: sha256:344d68783149051a7ae8752e5f0bad51ccce634e74fe7216d7d11abf7ad92501
+    digest: sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87
   web:
     repository: ghcr.io/mahmoudsaudi/release-platform/web
-    digest: sha256:6d6945ea2e16ce23ff2abfa4b711cec76e0b15cf72f970fc01c9c02002df092b
+    digest: sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0
 
 postgres:
   password: devpass

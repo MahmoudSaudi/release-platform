@@ -1,47 +1,47 @@
 {
-  "at": "2026-12-09T19:51:29.086Z",
+  "at": "2026-12-10T09:49:53.020Z",
   "action": "restart",
   "expectedFailure": false,
   "identityBefore": {
-    "version": "0.3.2",
-    "imageDigest": "sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1",
-    "gitSha": "4a539068c7bdfe2347a26d6eaceed2f84a7cf39c"
+    "version": "0.3.3",
+    "imageDigest": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad",
+    "gitSha": "64561135e9dc84a29140ae8fffc0f546fcfdabad"
   },
   "identityAfter": {
-    "version": "0.3.2",
-    "imageDigest": "sha256:7baaaf78d1c61adc54a0f46a0d14b0d37c7570f04065d4a6bb85914c666373c1",
-    "gitSha": "4a539068c7bdfe2347a26d6eaceed2f84a7cf39c"
+    "version": "0.3.3",
+    "imageDigest": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad",
+    "gitSha": "64561135e9dc84a29140ae8fffc0f546fcfdabad"
   },
   "actionResult": {
     "action": "rollout restart",
-    "duration_ms": 13638,
-    "output": "Waiting for deployment \"platform-api\" rollout to finish: 1 old replicas are pending termination...\nWaiting for deployment \"platform-api\" rollout to finish: 1 old replicas are pending termination...\nWaiting for deployment \"platform-api\" rollout to finish: 1 old replicas are pending termination...\ndeployment \"platform-api\" successfully rolled out"
+    "duration_ms": 12124,
+    "output": "Waiting for deployment \"platform-api\" rollout to finish: 0 out of 1 new replicas have been updated...\nWaiting for deployment \"platform-api\" rollout to finish: 1 old replicas are pending termination...\nWaiting for deployment \"platform-api\" rollout to finish: 1 old replicas are pending termination...\nWaiting for deployment \"platform-api\" rollout to finish: 1 old replicas are pending termination...\ndeployment \"platform-api\" successfully rolled out"
   },
   "actionError": null,
   "load": {
     "url": "http://localhost:8090",
-    "startedAt": "2026-12-09T19:49:38.486Z",
-    "finishedAt": "2026-12-09T19:51:18.527Z",
-    "elapsedSeconds": 100.04,
+    "startedAt": "2026-12-10T09:48:01.998Z",
+    "finishedAt": "2026-12-10T09:49:42.077Z",
+    "elapsedSeconds": 100.08,
     "concurrency": 8,
-    "requests": 19230,
-    "ok": 19230,
+    "requests": 16242,
+    "ok": 16242,
     "clientErrors": 0,
     "serverErrors": 0,
     "networkErrors": 0,
-    "rps": 192.2,
-    "avgMs": 41.6,
-    "p50Ms": 28,
-    "p95Ms": 86,
-    "p99Ms": 115,
+    "rps": 162.3,
+    "avgMs": 49.3,
+    "p50Ms": 43,
+    "p95Ms": 95,
+    "p99Ms": 157,
     "statusCounts": {
-      "200": 18280,
-      "201": 950
+      "200": 15386,
+      "201": 856
     },
     "failures": []
   },
   "edge": {
-    "total": 19230,
+    "total": 16242,
     "serverErrors": 0,
     "pods": 1,
     "available": true
