@@ -1,0 +1,74 @@
+// The legacy engine's pipeline. It is loaded by the seeded job at build time
+// (jenkins/init.groovy.d/002-job.groovy), so this file is the only definition.
+//
+// It does not build. It resolves the digest published by GitHub Actions, then
+// runs scripts/verify-release.mjs — the same definition the new gate runs.
+// Parity is therefore measured, not asserted.
+//
+// The seeded job wraps the load in `node { ... }`, so this file inherits an
+// executor context. It must not declare a second `node` block.
+
+def assertFormat(String name, String value, String pattern) {
+  if (value == null || !(value ==~ pattern)) {
+    error("${name} has an unexpected format: '${value}'")
+  }
+}
+
+timestamps {
+  timeout(time: 30, unit: 'MINUTES') {
+    try {
+      stage('Preflight') {
+        // The parameters come from a REST trigger. Validate before they reach
+        // a shell, even though the shell quotes them.
+        assertFormat('REPO', env.REPO ?: '', '[a-z0-9._/-]+')
+        assertFormat('TAG', env.TAG ?: '', 'sha-[0-9a-f]{7,40}')
+        assertFormat('GATE_MODE', env.GATE_MODE ?: '', 'shadow|enforce')
+        assertFormat('EXPECTED_VERSION', env.EXPECTED_VERSION ?: '', '[0-9]+\\.[0-9]+\\.[0-9]+')
+        assertFormat('EXPECTED_COMMIT', env.EXPECTED_COMMIT ?: '', '[0-9a-f]{7,40}')
+        if ((env.EXPECTED_DIGEST_API ?: '') != '') {
+          assertFormat('EXPECTED_DIGEST_API', env.EXPECTED_DIGEST_API, 'sha256:[0-9a-f]{64}')
+        }
+        if ((env.RELEASE_FILE ?: '') != '') {
+          assertFormat('RELEASE_FILE', env.RELEASE_FILE, '[A-Za-z0-9._/-]+')
+          if (env.RELEASE_FILE.contains('..')) {
+            error('RELEASE_FILE must stay inside the workspace')
+          }
+        }
+        sh 'docker version --format "client {{.Client.Version}} / server {{.Server.Version}}"'
+        sh 'node --version'
+        sh 'test -r /workspace/scripts/verify-release.mjs'
+      }
+
+      stage('Verify the published artifact') {
+        withEnv(['PARITY_ENGINE=jenkins']) {
+          sh '''
+            set -eu
+            set -- --repo "$REPO" \
+                   --tag "$TAG" \
+                   --version "$EXPECTED_VERSION" \
+                   --commit "$EXPECTED_COMMIT" \
+                   --gate "$GATE_MODE" \
+                   --out parity-result.json
+            if [ -n "${RELEASE_FILE:-}" ]; then
+              if [ ! -f "/workspace/$RELEASE_FILE" ]; then
+                echo "release manifest not found: $RELEASE_FILE" >&2
+                exit 1
+              fi
+              set -- "$@" --release "/workspace/$RELEASE_FILE"
+            fi
+            if [ "${REQUIRE_DEPLOYED:-false}" = "true" ]; then
+              set -- "$@" --deployed /workspace/deploy/helm/platform/values-local.yaml --require-deployed
+            fi
+            if [ -n "${EXPECTED_DIGEST_API:-}" ]; then
+              set -- "$@" --expected-digest "api=$EXPECTED_DIGEST_API"
+            fi
+            node /workspace/scripts/verify-release.mjs "$@"
+          '''
+        }
+      }
+    } finally {
+      // Archive even when the gate blocked: the evidence is the point.
+      archiveArtifacts artifacts: 'parity-result.json', fingerprint: true, allowEmptyArchive: true
+    }
+  }
+}

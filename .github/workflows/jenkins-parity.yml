@@ -1,0 +1,146 @@
+name: jenkins-parity
+
+# The migration drill: boot the legacy engine and prove it reaches exactly the
+# same conclusion as the Actions-side gate, for the same artifact.
+#
+# This is deliberately not on the release path. It observes the last published
+# release; a failure here means the migration is unsafe, not that the product
+# is broken.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag (sha-xxxxxxx)
+        required: false
+        type: string
+      version:
+        description: Version baked into the artifact
+        required: false
+        type: string
+      commit:
+        description: Full commit baked into the artifact
+        required: false
+        type: string
+      run_id:
+        description: Release run id to download release.json from (optional)
+        required: false
+        type: string
+      gate:
+        description: shadow reports, enforce blocks
+        required: false
+        type: choice
+        options: [shadow, enforce]
+        default: shadow
+  schedule:
+    - cron: '0 5 * * 1'
+  pull_request:
+    paths:
+      - 'jenkins/**'
+      - 'scripts/verify-release.mjs'
+      - 'scripts/lib/release-verify.mjs'
+      - 'scripts/verify-release.test.mjs'
+      - 'scripts/jenkins-parity.mjs'
+      - 'docs/evidence/actions-release-*.json'
+      - '.github/workflows/jenkins-parity.yml'
+
+permissions:
+  contents: read
+  actions: read
+  packages: read
+
+concurrency:
+  group: jenkins-parity-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  parity:
+    name: parity (jenkins vs actions)
+    # The controller mounts the Docker socket. A fork's PR must not get that
+    # power; same-repository branches are enough to exercise the drill.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Boot the legacy controller
+        run: |
+          # The socket is root:docker on a GitHub runner. The controller keeps
+          # its own uid; only the supplementary group changes.
+          docker_gid="$(stat -c '%g' /var/run/docker.sock)"
+          export DOCKER_GID="$docker_gid"
+          docker compose -f jenkins/docker-compose.yml up -d --build --wait --wait-timeout 300
+
+      - name: Wait for the seeded job
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -fsS --max-time 5 -u admin:parity-local-only \
+              http://127.0.0.1:8081/job/release-platform-parity/api/json >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "the seeded job never appeared"
+          docker compose -f jenkins/docker-compose.yml logs --tail=200
+          exit 1
+
+      - name: Download the Actions attestation
+        if: inputs.run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh run download "${{ inputs.run_id }}" -n release-manifest -D release-artifact --repo "$GITHUB_REPOSITORY"
+
+      - name: Resolve the subject
+        id: subject
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"; version="$INPUT_VERSION"; commit="$INPUT_COMMIT"
+          else
+            # The committed attestation is the last release this repository has
+            # evidence for. It is a fixture, not a default for production.
+            tag="sha-$(node -e "console.log(require('./docs/evidence/actions-release-v0.3.3.json').commit.slice(0,7))")"
+            version="$(node -e "console.log(require('./docs/evidence/actions-release-v0.3.3.json').version)")"
+            commit="$(node -e "console.log(require('./docs/evidence/actions-release-v0.3.3.json').commit)")"
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Run the parity drill
+        env:
+          PARITY_GATE: ${{ inputs.gate || vars.PARITY_GATE || 'shadow' }}
+          TAG: ${{ steps.subject.outputs.tag }}
+          VERSION: ${{ steps.subject.outputs.version }}
+          COMMIT: ${{ steps.subject.outputs.commit }}
+        run: |
+          args=(--tag "$TAG" --version "$VERSION" --commit "$COMMIT" --gate "$PARITY_GATE")
+          if [ -f release-artifact/release.json ]; then
+            args+=(--release release-artifact/release.json --out docs/evidence/jenkins-parity-release.json)
+          else
+            args+=(--release "docs/evidence/actions-release-v0.3.3.json")
+          fi
+          node scripts/jenkins-parity.mjs "${args[@]}"
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jenkins-parity
+          path: docs/evidence/jenkins-parity-*.json
+          if-no-files-found: warn
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose -f jenkins/docker-compose.yml logs --tail=300
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f jenkins/docker-compose.yml down -v

@@ -16,7 +16,7 @@
 | 1 | CI: lint + tests + scan + push by digest | ✅ مكتملة |
 | 2 | k3d + Helm + probes + resources | ✅ مكتملة |
 | 3 | نشر بلا توقف + سياسة migrations + تمرين فشل | ✅ مكتملة |
-| 4 | تكافؤ Jenkins → Actions والهجرة | ⏳ |
+| 4 | تكافؤ Jenkins → Actions والهجرة | ✅ مكتملة |
 | 5 | k3s على VPS + Linux hardening + SLO | ⏳ |
 | 6 | تثبيت الـ digest + الأسرار | ⏳ |
 | 7 | العرض: DEMO + CV | ⏳ |
@@ -88,8 +88,9 @@ apps/web      Nginx: static + reverse proxy (سجل بـ rt/urt)
 db/migrations ترحيلات SQL مرقّمة (المصدر الوحيد للسكيمّا)
 db/seed.sql   بيانات عرض للتطوير فقط — ليست ترحيلاً
 deploy/helm   chart الـ platform (k3d محلياً، k3s لاحقاً بنفس الـ chart)
-scripts       smoke.sh · k8s-smoke.sh · load.mjs · zero-downtime-drill.mjs · dev.ps1
-docs          ARCHITECTURE · DECISIONS · KUBERNETES · RUNBOOK · SLO · CI · evidence/
+jenkins       متحكّم التحقق: Dockerfile · compose · init · Jenkinsfile (غلاف رفيع)
+scripts       smoke.sh · k8s-smoke.sh · load.mjs · zero-downtime-drill.mjs · verify-release.mjs · jenkins-parity.mjs · dev.ps1
+docs          ARCHITECTURE · DECISIONS · JENKINS · KUBERNETES · RUNBOOK · SLO · CI · evidence/
 ```
 
 ## ما تثبته المرحلة 0
@@ -109,7 +110,7 @@ docs          ARCHITECTURE · DECISIONS · KUBERNETES · RUNBOOK · SLO · CI ·
 ## CI/CD
 
 ```powershell
-.\scripts\dev.ps1 verify   # lint + 19 اختباراً — نفس ما يفعله CI أولاً
+.\scripts\dev.ps1 verify   # lint + اختبارات التطبيق + 11 اختباراً عقدياً للبوابة
 .\scripts\dev.ps1 scan     # trivy على الصور المحلية
 ```
 ```bash
@@ -122,6 +123,8 @@ git tag v0.1.0 && git push origin v0.1.0   # إصدار: ثلاث صور + relea
 | `quality` | lint أو اختبار فاشل |
 | `image-*` | بناء فاشل، أو ثغرة CRITICAL قابلة للإصلاح |
 | `stack` | الحزمة لا تعمل معاً (`compose up --wait` + smoke) |
+| `verify` (بعد الإصدار) | الـ artifact المنشور لا يطابق `release.json` / `values-local` / فحص Trivy |
+| `jenkins-parity` | المحرّكان لا يتفقان (يدوي/أسبوعي؛ لا يوقف الإصدار) |
 
 التفاصيل والسياسة الكاملة في [`docs/CI.md`](docs/CI.md).
 
@@ -153,3 +156,24 @@ git tag v0.1.0 && git push origin v0.1.0   # إصدار: ثلاث صور + relea
   تلقائياً، والتمرين يتحقق من حدوث تراجع فعلي في `helm history` لا من مجرد عودة الاسم.
 - **نقد ذاتي موثّق**: أثناء تمرين الـ rollback أعلن التطبيق إصداراً غير إصداره لأن الـ chart كان
   يكتب فوق `APP_VERSION`؛ الـ digest وحده قال الحقيقة، وهو سبب ADR-021.
+
+## ما تثبته المرحلة 4
+
+- **نفس الـ digest من النظامين، بلا بناء ثانٍ**: Jenkins لا يبني. يحوّل الـ tag إلى
+  digest، يسحب `repo@sha256:…`، ويشغّل **نفس** تعريف التحقق (`scripts/verify-release.mjs`)
+  الذي يعمل في Actions. النتيجة: 26/26 فحصاً على المحرّكين، نفس الـ digests الثلاثة،
+  `agree=true` (ADR-022).
+- **البوابة ترفض فعلاً**: تمرين سلبي بـ digest متعمّد → المحرّكان يفشلان في نفس الفحص
+  (`expected.match.api`)، Jenkins build `FAILURE`، والحكم `negative-pass`. البوابة ليست ديكوراً.
+- **الهجرة ليست big bang**: `PARITY_GATE=shadow|enforce` متغيّر واحد، و`release-verify`
+  يعمل على `workflow_run` **دون تعديل** `release.yml`. المرحلة 0 مراقبة فقط، والفرض
+  الميكانيكي في المرحلة 2 بعد إثبات التكافؤ. خطوات التقاعد والـ rollback في
+  [`docs/JENKINS.md`](docs/JENKINS.md).
+- **Jenkins بلا امتيازات**: لا registry credentials، الـ workspace للقراءة فقط، ولا يلمس
+  Kubernetes. هو شاهد على القطعة، لا بانيها.
+- **الأدلة**: `docs/evidence/jenkins-parity-sha-6456113.json` و`jenkins-parity-negative.json`.
+
+```powershell
+.\scripts\dev.ps1 jenkins-parity     # المحرّكان + المقارنة + كتابة الدليل
+.\scripts\dev.ps1 jenkins-negative   # إثبات أن البوابة ترفض digest خاطئاً
+```

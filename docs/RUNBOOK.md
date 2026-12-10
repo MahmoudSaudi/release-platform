@@ -192,10 +192,54 @@ node scripts/zero-downtime-drill.mjs --action restart --duration 100 --concurren
 | `RESTARTS > 0` على الـ api فقط | `kubectl describe pod` → Last State | إن كان `Completed` و`SIGTERM` فهو إطفاء نظيف (نشر أو eviction) لا عطل |
 | worker لا يستهلك | `select count(*) from jobs where status='queued'` | تحقق من `DATABASE_URL` وسجل worker |
 | `web` لا يفتح | `kubectl logs deploy/platform-web` | `nginx -t` داخل الصورة إن كان التغيير في `nginx.conf` |
+| `Jenkins is not reachable` | `docker compose -f jenkins/docker-compose.yml ps` | `make jenkins-up`؛ أول إقلاع 60–90ث |
+| `403` عند trigger | crumb مربوط بـ session | أعد المحاولة؛ إن استمر `make jenkins-reset` |
+| `PARITY_RESULT` غير موجود | سطر مقطوع أو بادئة timestamper | الـ parser يبحث عن العلامة في أي موضع؛ راجع `parity-result.json` المؤرشف |
+| `deployed.match.*` فاشل | `values-local` يتأخر عن الإصدار | طبيعي لغير المنشور؛ لا تستخدم `--require-deployed` |
 
 ---
 
-## 7. خارج النطاق (بقرار)
+## 7. تكافؤ Jenkins / التقاعد
+
+الأمر الواحد (يبدأ Jenkins إن لم يكن يعمل):
+
+```powershell
+.\scripts\dev.ps1 jenkins-parity
+```
+
+أو `make jenkins-parity`. يشغّل نفس تعريف التحقق على Actions وJenkins، يقارن
+الـ digests وحالة كل فحص، ويكتب `docs/evidence/jenkins-parity-<tag>.json`.
+النجاح = `agree=true` و`outcome=pass`. التفاصيل في [`JENKINS.md`](JENKINS.md).
+
+| الحالة | الإجراء |
+|---|---|
+| `agree=false` | لا تُعد القراءة. المحرّكان يريان شيئاً مختلفاً. افتح الدليل وقارن `engines.actions.checks` بـ `engines.jenkins.checks`. هذا فشل هجرة حقيقي. |
+| `wouldBlock=true` في shadow | القطعة/الـ manifest غير سليمة. shadow لا يوقف الإصدار، لكنه يقول الحقيقة. أصلح السبب قبل `enforce`. |
+| Jenkins `FAILURE` في enforce | الترقية ممنوعة إجرائياً (المرحلة 1) حتى ينجح المحرّكان. |
+| فشل `deployed.match.*` | `values-local` لم يُحدَّث بعد؛ طبيعي خارج الإصدار المنشور. |
+
+التمرين السلبي — يجب أن يفشل:
+
+```powershell
+.\scripts\dev.ps1 jenkins-negative
+```
+
+النتيجة المتوقعة: `negative-pass`، build `FAILURE` على Jenkins، وكلا المحرّكين
+يفشلان في `expected.match.api`. إن نجح التمرين السلبي، فالبوابة لا تفحص شيئاً.
+
+### التقاعد (المرحلة 3)
+
+1. تأكد أن آخر إصدارين مرّا بـ `agree=true`، وأن `release-verify` يراقبهما.
+2. `gh variable set PARITY_GATE --body enforce` (إن لم يكن مفروضاً).
+3. في المرحلة 2: أضف `verify` إلى `release.yml` واجعله required. هذا هو الفرض
+   الميكانيكي الوحيد؛ ما قبله إجرائي وموثّق.
+4. `make jenkins-down && make jenkins-reset`، وأبقِ `jenkins/` في git للرجوع.
+5. Rollback: `git revert <commit>` لتعديل `release.yml`، و`make jenkins-up`.
+   الـ artifacts المنشورة لا تتغير في أي خطوة.
+
+---
+
+## 8. خارج النطاق (بقرار)
 
 - **لا HA**: نسخة واحدة من كل خدمة. تعطّل pod = تعطّل خدمة حتى يُعاد إنشاؤه.
   لذلك كل الأرقام هنا تقيس **النشر** لا التوفّر الشهري.

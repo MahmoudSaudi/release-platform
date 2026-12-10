@@ -14,6 +14,16 @@ NAMESPACE ?= release-platform
 RELEASE ?= platform
 K8S_PORT ?= 8090
 
+# Phase 4: the legacy engine and the parity drill.
+JENKINS_PORT ?= 8081
+# The drill verifies the last release this repository has evidence for, not
+# whatever HEAD happens to be (HEAD may not have an image yet).
+LATEST_RELEASE ?= docs/evidence/actions-release-v0.3.3.json
+PARITY_TAG ?= sha-$(shell node -e "process.stdout.write(require('./$(LATEST_RELEASE)').commit.slice(0,7))")
+PARITY_GATE ?= shadow
+PARITY_RELEASE ?= $(LATEST_RELEASE)
+JENKINS_COMPOSE ?= $(COMPOSE) -f jenkins/docker-compose.yml
+
 export APP_VERSION
 export GIT_SHA
 
@@ -21,7 +31,8 @@ export GIT_SHA
 
 .PHONY: help up down ps logs build rebuild reset smoke lint test verify scan ci \
         migrate seed sync-chart chart-lint k8s-up k8s-deploy k8s-status k8s-smoke k8s-logs k8s-down \
-        k8s-seed k8s-migrate-status load drill version psql
+        k8s-seed k8s-migrate-status load drill version psql \
+        jenkins-up jenkins-down jenkins-reset verify-release jenkins-parity jenkins-negative
 
 help: ## list available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -60,6 +71,7 @@ lint: ## static analysis (same command as CI)
 test: migrate ## unit/integration tests (requires the database to be up)
 	DATABASE_URL="$(DATABASE_URL)" npm --prefix apps/api test
 	DATABASE_URL="$(DATABASE_URL)" npm --prefix apps/worker test
+	node --test scripts/verify-release.test.mjs
 
 verify: lint test ## what CI must pass before an image is built
 
@@ -85,6 +97,29 @@ load: ## generate traffic against the compose stack and report status codes
 drill: ## zero-downtime drill on k3d (rolling restart under load)
 	node scripts/zero-downtime-drill.mjs --url "http://localhost:$(K8S_PORT)" --duration 90 --concurrency 8 \
 		--action restart --release $(RELEASE) --namespace $(NAMESPACE)
+
+jenkins-up: ## build and start the local Jenkins controller
+	JENKINS_PORT=$(JENKINS_PORT) $(JENKINS_COMPOSE) up -d --build --wait --wait-timeout 300
+
+jenkins-down: ## stop the controller (keeps its home volume)
+	$(JENKINS_COMPOSE) down
+
+jenkins-reset: ## stop the controller and discard its home volume
+	$(JENKINS_COMPOSE) down -v
+
+verify-release: ## verify a published release by digest in one engine (no rebuild)
+	node scripts/verify-release.mjs --tag $(PARITY_TAG) --release $(PARITY_RELEASE)
+
+jenkins-parity: jenkins-up ## prove Jenkins and Actions agree on the same artifact
+	node scripts/jenkins-parity.mjs --tag $(PARITY_TAG) --gate $(PARITY_GATE) \
+		--release $(PARITY_RELEASE) \
+		--deployed deploy/helm/platform/values-local.yaml --require-deployed
+
+jenkins-negative: jenkins-up ## prove the gate rejects a wrong digest on both engines
+	node scripts/jenkins-parity.mjs --tag $(PARITY_TAG) --gate enforce --expect-fail \
+		--release $(PARITY_RELEASE) \
+		--deployed deploy/helm/platform/values-local.yaml --require-deployed \
+		--expected-digest api=sha256:0000000000000000000000000000000000000000000000000000000000000000
 
 sync-chart: ## copy db/migrations into the chart (single source of truth)
 	node scripts/sync-chart-files.mjs

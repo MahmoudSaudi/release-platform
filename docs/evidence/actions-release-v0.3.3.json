@@ -1,0 +1,10 @@
+{
+  "version": "0.3.3",
+  "commit": "64561135e9dc84a29140ae8fffc0f546fcfdabad",
+  "generatedAt": "2026-12-09T20:02:46.452Z",
+  "images": {
+    "api": "ghcr.io/mahmoudsaudi/release-platform/api@sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad",
+    "worker": "ghcr.io/mahmoudsaudi/release-platform/worker@sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87",
+    "web": "ghcr.io/mahmoudsaudi/release-platform/web@sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+  }
+}

@@ -71,6 +71,11 @@ jobs:
           npm --prefix apps/api test
           npm --prefix apps/worker test
 
+      # The rules of the release gate are code too. They run here without a
+      # daemon, so a broken comparison cannot reach the release path.
+      - name: Parity contract tests
+        run: node --test scripts/verify-release.test.mjs
+
   chart:
     name: helm chart
     runs-on: ubuntu-latest

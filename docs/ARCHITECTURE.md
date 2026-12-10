@@ -64,6 +64,7 @@
 | نافذة التفريغ | 15 ثانية داخلياً < 30 ثانية في orchestrator |
 | منع المعالجة المزدوجة | `FOR UPDATE SKIP LOCKED` |
 | الأدلة لا الادعاءات | `rt=` و`urt=` في سجل Nginx + تقرير كل تمرين في `docs/evidence/` |
+| تكافؤ المحرّكين | تعريف تحقق واحد (`verify-release.mjs`) على Actions وJenkins، والهوية digest من ثلاث مصادر (ADR-022) |
 | الترحيلات إضافية | expand/contract: القديم يخدم والجديد يطبّق الترحيل في نفس اللحظة |
 | صفر توقف | `maxUnavailable: 0` + readiness gate + preStop + لا upstream keepalive |
 

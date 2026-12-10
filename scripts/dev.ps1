@@ -14,7 +14,8 @@ param(
   [Parameter(Position = 0)]
   [ValidateSet('up', 'down', 'ps', 'logs', 'build', 'rebuild', 'reset', 'smoke', 'lint', 'test', 'verify', 'scan', 'version', 'psql',
     'migrate', 'seed', 'load', 'drill',
-    'sync-chart', 'chart-lint', 'k8s-up', 'k8s-deploy', 'k8s-status', 'k8s-smoke', 'k8s-logs', 'k8s-down', 'k8s-seed')]
+    'sync-chart', 'chart-lint', 'k8s-up', 'k8s-deploy', 'k8s-status', 'k8s-smoke', 'k8s-logs', 'k8s-down', 'k8s-seed',
+    'jenkins-up', 'jenkins-down', 'jenkins-reset', 'verify-release', 'jenkins-parity', 'jenkins-negative')]
   [string]$Command = 'up'
 )
 
@@ -28,6 +29,23 @@ if (-not $env:DATABASE_URL) { $env:DATABASE_URL = 'postgres://app:devpass@localh
 
 function Assert-Exit($label) {
   if ($LASTEXITCODE -ne 0) { throw "$label failed (exit $LASTEXITCODE)" }
+}
+
+# Windows PowerShell 5.1 turns a native command's stderr into a terminating
+# error while ErrorActionPreference is Stop. Compose writes build progress to
+# stderr, so the Jenkins targets call it through a scope that tolerates stderr
+# and still judges the real exit code.
+function Invoke-Compose($label, [string[]]$arguments) {
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    # Stringifying the merged stream keeps PowerShell from rendering Compose's
+    # progress as a red NativeCommandError while still preserving the exit code.
+    & docker compose @arguments 2>&1 | ForEach-Object { "$_" } | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "$label failed (exit $LASTEXITCODE)" }
+  } finally {
+    $ErrorActionPreference = $previous
+  }
 }
 
 # winget installs k3d/helm outside the PATH inherited by an already-open shell,
@@ -169,6 +187,8 @@ switch ($Command) {
     Assert-Exit 'api tests'
     npm --prefix apps/worker test
     Assert-Exit 'worker tests'
+    node --test scripts/verify-release.test.mjs
+    Assert-Exit 'parity contract tests'
   }
   'migrate' {
     $env:MIGRATIONS_DIR = Join-Path $root 'db/migrations'
@@ -204,6 +224,31 @@ switch ($Command) {
   }
   'version' { Invoke-RestMethod "http://localhost:$apiPort/api/version" | ConvertTo-Json }
   'psql'    { docker compose exec postgres psql -U app -d app }
+
+  'jenkins-up' {
+    Invoke-Compose 'jenkins up' @('-f', 'jenkins/docker-compose.yml', 'up', '-d', '--build', '--wait', '--wait-timeout', '300')
+  }
+  'jenkins-down'  { Invoke-Compose 'jenkins down' @('-f', 'jenkins/docker-compose.yml', 'down') }
+  'jenkins-reset' { Invoke-Compose 'jenkins reset' @('-f', 'jenkins/docker-compose.yml', 'down', '-v') }
+  'verify-release' {
+    $tag = if ($env:PARITY_TAG) { $env:PARITY_TAG } else { 'sha-6456113' }
+    node scripts/verify-release.mjs --tag $tag --release docs/evidence/actions-release-v0.3.3.json
+    Assert-Exit 'verify-release'
+  }
+  'jenkins-parity' {
+    $gate = if ($env:PARITY_GATE) { $env:PARITY_GATE } else { 'shadow' }
+    $tag = if ($env:PARITY_TAG) { $env:PARITY_TAG } else { 'sha-6456113' }
+    node scripts/jenkins-parity.mjs --tag $tag --gate $gate --release docs/evidence/actions-release-v0.3.3.json --deployed deploy/helm/platform/values-local.yaml --require-deployed
+    Assert-Exit 'jenkins-parity'
+  }
+  'jenkins-negative' {
+    $tag = if ($env:PARITY_TAG) { $env:PARITY_TAG } else { 'sha-6456113' }
+    node scripts/jenkins-parity.mjs --tag $tag --gate enforce --expect-fail `
+      --release docs/evidence/actions-release-v0.3.3.json `
+      --deployed deploy/helm/platform/values-local.yaml --require-deployed `
+      --expected-digest "api=sha256:$('0' * 64)"
+    Assert-Exit 'jenkins-negative'
+  }
 
   'sync-chart' {
     node scripts/sync-chart-files.mjs
