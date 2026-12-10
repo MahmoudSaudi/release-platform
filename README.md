@@ -171,7 +171,9 @@ git tag v0.1.0 && git push origin v0.1.0   # إصدار: ثلاث صور + relea
   [`docs/JENKINS.md`](docs/JENKINS.md).
 - **Jenkins بلا امتيازات**: لا registry credentials، الـ workspace للقراءة فقط، ولا يلمس
   Kubernetes. هو شاهد على القطعة، لا بانيها.
-- **الأدلة**: `docs/evidence/jenkins-parity-sha-6456113.json` و`jenkins-parity-negative.json`.
+- **الأدلة**: `docs/evidence/jenkins-parity-sha-6456113.json` (local drill),
+  `docs/evidence/jenkins-parity-negative.json`, و
+  `docs/evidence/jenkins-parity-runner-sha-6456113.json` (GitHub Actions runner).
 
 ```powershell
 .\scripts\dev.ps1 jenkins-parity     # المحرّكان + المقارنة + كتابة الدليل

@@ -79,7 +79,7 @@ labels/env المخبوزة، يشغّل القطعة، يفحص Trivy، ويق�
 | Workflow | متى يعمل | وظيفته |
 |---|---|---|
 | `release-verify.yml` | بعد `release` أو يدوياً | محرّك Actions للتحقق؛ shadow افتراضياً |
-| `jenkins-parity.yml` | يدوي / أسبوعي / PRs تمس ملفات الهجرة | يشغّل المحرّكين ويقارن `PARITY_RESULT` |
+| `jenkins-parity.yml` | يدوي / أسبوعي / PRs تمس ملفات الهجرة | يشغّل المحرّكين ويقارن `PARITY_RESULT`، ويكتب `docs/evidence/jenkins-parity-runner-<tag>.json` |
 
 تعريف التكافؤ: نفس الـ digests الثلاثة + نفس حالة كل فحص + نفس النتيجة. التمرين
 السلبي يثبت أن البوابة ترفض digest خاطئاً على المحرّكين. التفاصيل والهجرة

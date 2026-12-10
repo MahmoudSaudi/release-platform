@@ -191,8 +191,10 @@ make jenkins-parity PARITY_TAG=sha-<7> PARITY_RELEASE=release.json
 - `docs/evidence/jenkins-parity-negative.json` — التكافؤ السلبي.
 
 > أرقام الـ builds أعلاه تخصّ الجلسة التي أنتجت الأدلة. `make jenkins-reset` يمسح
-> سجل المتحكّم ويعيد الترقيم، لكن ملفات `docs/evidence/` لا تتغير: هي سجل التمرين،
-> لا سجل الخدمة.
+> سجل المتحكِّم ويعيد الترقيم، لكن ملفات `docs/evidence/` لا تتغير: هي سجل التمرين،
+> ولا يسجل حالة الخدمة. الـ runner evidence (`jenkins-parity-runner-*.json`) تُنشأ من
+> GitHub Actions لكل تشغيل، وتختلف أرقامها عن الأدلة المحلية (runner engine=actions
+> vs local engine=jenkins).
 
 ---
 

@@ -1,0 +1,305 @@
+{
+  "kind": "jenkins-parity",
+  "generatedAt": "2026-12-10T18:32:46.221Z",
+  "subject": {
+    "repo": "ghcr.io/mahmoudsaudi/release-platform",
+    "tag": "sha-6456113",
+    "version": "0.3.3",
+    "commit": "64561135e9dc84a29140ae8fffc0f546fcfdabad"
+  },
+  "gateMode": "shadow",
+  "expectFail": false,
+  "engines": {
+    "actions": {
+      "kind": "release-verification",
+      "generatedAt": "2026-12-10T18:32:26.658Z",
+      "engine": "actions",
+      "gateMode": "shadow",
+      "subject": {
+        "repo": "ghcr.io/mahmoudsaudi/release-platform",
+        "tag": "sha-6456113",
+        "version": "0.3.3",
+        "commit": "64561135e9dc84a29140ae8fffc0f546fcfdabad"
+      },
+      "digests": {
+        "api": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad",
+        "worker": "sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87",
+        "web": "sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+      },
+      "release": {
+        "version": "0.3.3",
+        "commit": "64561135e9dc84a29140ae8fffc0f546fcfdabad",
+        "source": "release-artifact/release.json"
+      },
+      "deployed": null,
+      "checks": [
+        {
+          "name": "docker.daemon",
+          "status": "pass",
+          "detail": "server 29.4.2"
+        },
+        {
+          "name": "registry.resolve.api",
+          "status": "pass",
+          "detail": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad"
+        },
+        {
+          "name": "registry.resolve.worker",
+          "status": "pass",
+          "detail": "sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87"
+        },
+        {
+          "name": "registry.resolve.web",
+          "status": "pass",
+          "detail": "sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+        },
+        {
+          "name": "release.read",
+          "status": "pass",
+          "detail": "release-artifact/release.json"
+        },
+        {
+          "name": "release.version",
+          "status": "pass",
+          "detail": "0.3.3 vs 0.3.3"
+        },
+        {
+          "name": "release.commit",
+          "status": "pass",
+          "detail": "64561135e9dc84a29140ae8fffc0f546fcfdabad vs 64561135e9dc84a29140ae8fffc0f546fcfdabad"
+        },
+        {
+          "name": "release.match.api",
+          "status": "pass",
+          "detail": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad"
+        },
+        {
+          "name": "release.match.worker",
+          "status": "pass",
+          "detail": "sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87"
+        },
+        {
+          "name": "release.match.web",
+          "status": "pass",
+          "detail": "sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+        },
+        {
+          "name": "pull.api",
+          "status": "pass",
+          "detail": "ghcr.io/mahmoudsaudi/release-platform/api@sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad"
+        },
+        {
+          "name": "inspect.api",
+          "status": "pass",
+          "detail": "digest, labels and baked env agree"
+        },
+        {
+          "name": "pull.worker",
+          "status": "pass",
+          "detail": "ghcr.io/mahmoudsaudi/release-platform/worker@sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87"
+        },
+        {
+          "name": "inspect.worker",
+          "status": "pass",
+          "detail": "digest, labels and baked env agree"
+        },
+        {
+          "name": "pull.web",
+          "status": "pass",
+          "detail": "ghcr.io/mahmoudsaudi/release-platform/web@sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+        },
+        {
+          "name": "inspect.web",
+          "status": "pass",
+          "detail": "digest, labels and baked env agree"
+        },
+        {
+          "name": "boot.api",
+          "status": "pass",
+          "detail": "reports sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad"
+        },
+        {
+          "name": "boot.worker",
+          "status": "pass",
+          "detail": "started and stayed alive without a database"
+        },
+        {
+          "name": "boot.web",
+          "status": "pass",
+          "detail": "nginx answers /healthz"
+        },
+        {
+          "name": "scan.api",
+          "status": "pass",
+          "detail": "no fixable CRITICAL vulnerability"
+        },
+        {
+          "name": "scan.worker",
+          "status": "pass",
+          "detail": "no fixable CRITICAL vulnerability"
+        },
+        {
+          "name": "scan.web",
+          "status": "pass",
+          "detail": "no fixable CRITICAL vulnerability"
+        }
+      ],
+      "result": "pass",
+      "failed": [],
+      "warnings": [],
+      "wouldBlock": false,
+      "durationMs": 29143
+    },
+    "jenkins": {
+      "buildNumber": 1,
+      "buildUrl": "http://127.0.0.1:8081/job/release-platform-parity/1",
+      "buildResult": "SUCCESS",
+      "kind": "release-verification",
+      "generatedAt": "2026-12-10T18:32:43.406Z",
+      "engine": "jenkins",
+      "gateMode": "shadow",
+      "subject": {
+        "repo": "ghcr.io/mahmoudsaudi/release-platform",
+        "tag": "sha-6456113",
+        "version": "0.3.3",
+        "commit": "64561135e9dc84a29140ae8fffc0f546fcfdabad"
+      },
+      "digests": {
+        "api": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad",
+        "worker": "sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87",
+        "web": "sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+      },
+      "release": {
+        "version": "0.3.3",
+        "commit": "64561135e9dc84a29140ae8fffc0f546fcfdabad",
+        "source": "/workspace/release-artifact/release.json"
+      },
+      "deployed": null,
+      "checks": [
+        {
+          "name": "docker.daemon",
+          "status": "pass",
+          "detail": "server 29.4.2"
+        },
+        {
+          "name": "registry.resolve.api",
+          "status": "pass",
+          "detail": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad"
+        },
+        {
+          "name": "registry.resolve.worker",
+          "status": "pass",
+          "detail": "sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87"
+        },
+        {
+          "name": "registry.resolve.web",
+          "status": "pass",
+          "detail": "sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+        },
+        {
+          "name": "release.read",
+          "status": "pass",
+          "detail": "/workspace/release-artifact/release.json"
+        },
+        {
+          "name": "release.version",
+          "status": "pass",
+          "detail": "0.3.3 vs 0.3.3"
+        },
+        {
+          "name": "release.commit",
+          "status": "pass",
+          "detail": "64561135e9dc84a29140ae8fffc0f546fcfdabad vs 64561135e9dc84a29140ae8fffc0f546fcfdabad"
+        },
+        {
+          "name": "release.match.api",
+          "status": "pass",
+          "detail": "sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad"
+        },
+        {
+          "name": "release.match.worker",
+          "status": "pass",
+          "detail": "sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87"
+        },
+        {
+          "name": "release.match.web",
+          "status": "pass",
+          "detail": "sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+        },
+        {
+          "name": "pull.api",
+          "status": "pass",
+          "detail": "ghcr.io/mahmoudsaudi/release-platform/api@sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad"
+        },
+        {
+          "name": "inspect.api",
+          "status": "pass",
+          "detail": "digest, labels and baked env agree"
+        },
+        {
+          "name": "pull.worker",
+          "status": "pass",
+          "detail": "ghcr.io/mahmoudsaudi/release-platform/worker@sha256:68290d9d3d5148126db33e727753765d22c9b17c174ed9a85be792f1d6e42a87"
+        },
+        {
+          "name": "inspect.worker",
+          "status": "pass",
+          "detail": "digest, labels and baked env agree"
+        },
+        {
+          "name": "pull.web",
+          "status": "pass",
+          "detail": "ghcr.io/mahmoudsaudi/release-platform/web@sha256:5e84e31da9876aa193309e55c6e33a5df5c2f013e42490bef89f42fbba4667a0"
+        },
+        {
+          "name": "inspect.web",
+          "status": "pass",
+          "detail": "digest, labels and baked env agree"
+        },
+        {
+          "name": "boot.api",
+          "status": "pass",
+          "detail": "reports sha256:df1a58418b08e29166b7497312f91be1abe540bfab3a8a4d1a2c83faf52127ad"
+        },
+        {
+          "name": "boot.worker",
+          "status": "pass",
+          "detail": "started and stayed alive without a database"
+        },
+        {
+          "name": "boot.web",
+          "status": "pass",
+          "detail": "nginx answers /healthz"
+        },
+        {
+          "name": "scan.api",
+          "status": "pass",
+          "detail": "no fixable CRITICAL vulnerability"
+        },
+        {
+          "name": "scan.worker",
+          "status": "pass",
+          "detail": "no fixable CRITICAL vulnerability"
+        },
+        {
+          "name": "scan.web",
+          "status": "pass",
+          "detail": "no fixable CRITICAL vulnerability"
+        }
+      ],
+      "result": "pass",
+      "failed": [],
+      "warnings": [],
+      "wouldBlock": false,
+      "durationMs": 9088
+    }
+  },
+  "parity": {
+    "agree": true,
+    "differences": []
+  },
+  "outcome": "pass",
+  "reason": "both engines agree on a valid artifact",
+  "wouldBlock": false,
+  "durationMs": 48556
+}
